@@ -6,12 +6,12 @@
 
 ## 주요 기능
 
-- **아틀라스 학습 지도 (4종 인터랙티브 SVG)**: `graph`, `sequence`, `topology`, `packet` 도식을 확대·이동·의미적 드릴다운·단계 재생으로 탐색합니다.
+- **아틀라스 학습 지도 (8개 챕터 · 58개 도식 · 28개 실습 · 4종 인터랙티브 SVG)**: `graph`, `sequence`, `topology`, `packet` 도식을 확대·이동·의미적 드릴다운·단계 재생으로 탐색하며, 70개 핵심 용어 사전과 6개 실무 진단 표·혼합 퀴즈를 제공합니다.
 - **라이브 패킷 시뮬레이터**:
   - **듀얼 요청 콘솔**: 브라우저 주소창 모드(미니 렌더링 결과 카드 포함) + REST API 클라이언트 모드(내장 모의 서버 + 실제 CORS 허용 외부/`localhost` URL `fetch()` 지원).
   - **6단계 프로토콜 스택 & RFC 바이트 패커**: ARP → DNS → TCP 3-Way Handshake → TLS 1.3 → HTTP/프록시/DB → Keep-Alive/FIN 전 과정의 실제 바이트(Ethernet, 802.1Q, IPv4 Checksum, TCP Pseudo-Header Checksum, DNS Wire, TLS 1.3 Record, UTF-8 HTTP)를 생성합니다.
   - **Wireshark급 양방향 분석 도크**: 이전 홉 대비 변경 필드(Diff) 강조, TLS 암호문 vs `SSLKEYLOG` 복호화 토글, 필드 클릭 ↔ Hex/ASCII 바이트 오프셋 양방향 하이라이트를 제공합니다.
-  - **장비 규칙 편집 및 원클릭 장애 주입**: 각 장비를 클릭해 ARP·라우팅·NAT·방화벽 ACL·LB 헬스체크·TLS 인증서 규칙을 직접 변경하거나 7종 장애 프리셋으로 고장·복구를 체험합니다.
+  - **3종 토폴로지 프리셋 & 9종 장애 주입**: 표준 웹 요청(`web-standard`), 클라우드 VPC(`cloud-vpc`), 사내 802.1Q VLAN·DMZ(`vlan-dmz`) 토폴로지에서 장비를 클릭해 ARP·라우팅·NAT·방화벽·NACL·VLAN Trunk·LB·TLS 규칙을 직접 편집하고 고장·복구를 체험합니다.
 - **접근성 및 반응형**: WCAG AA 기준(Skip Link, 랜드마크, `aria-label`, `<dialog closedby="any">`, 키보드 `Enter`/`Space`, 고대비 라이트/다크 모드)과 데스크탑·태블릿·모바일·320px 초소형 화면을 지원합니다.
 
 ## 로컬 빌드 및 실행

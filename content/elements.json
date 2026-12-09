@@ -9,7 +9,11 @@
       "location": "홈 LAN (192.168.1.10 · MAC 02:aa:bb:00:01:10)",
       "detail": "브라우저는 단순 HTTP 전송기일 뿐 아니라 Same-Origin Policy(CORS), 쿠키 저장소, DNS·HTTP 캐시, TLS 인증서 신뢰 검증까지 수행하는 보안 경계 역할을 합니다.",
       "contrast": "curl이나 Postman 같은 CLI/REST 도구는 CORS 정책을 강제하지 않지만, 브라우저는 교차 출처 응답에 Access-Control-Allow-Origin 헤더가 없으면 JavaScript 접근을 차단합니다.",
-      "related": ["L0-02", "L0-04", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-04",
+        "L0-06"
+      ]
     },
     "l2_switch": {
       "name": "L2 스위치",
@@ -20,7 +24,10 @@
       "location": "홈 LAN 액세스 계층 (L2)",
       "detail": "스위치는 프레임을 전달할 때 출발지·목적지 MAC 주소나 IP TTL을 변경하지 않고 투명하게 통과시킵니다.",
       "contrast": "L2 스위치는 같은 서브넷(브로드캐스트 도메인) 안에서 MAC으로 전달하고, L3 라우터는 서로 다른 서브넷 사이를 IP 라우팅 테이블로 연결합니다.",
-      "related": ["L0-04", "L0-06"]
+      "related": [
+        "L0-04",
+        "L0-06"
+      ]
     },
     "nat_router": {
       "name": "L3 NAT 라우터",
@@ -31,7 +38,11 @@
       "location": "홈 LAN ↔ ISP 경계 (192.168.1.1 / 198.51.100.25)",
       "detail": "L3 라우터를 통과할 때마다 L2 이더넷 헤더는 다음 홉 MAC으로 완전히 교체되며 IPv4 TTL이 1 감소하고 헤더 체크섬이 다시 계산됩니다.",
       "contrast": "L2 스위치와 달리 L3 라우터는 브로드캐스트(ARP 등)를 다른 네트워크로 넘기지 않고 차단합니다.",
-      "related": ["L0-02", "L0-04", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-04",
+        "L0-06"
+      ]
     },
     "recursive_dns": {
       "name": "재귀 DNS 서버",
@@ -42,7 +53,10 @@
       "location": "ISP / 공용 DNS 구간 (198.51.100.53:53)",
       "detail": "응답 레코드의 TTL(예: 300초) 동안 결과를 캐시해 반복 조회를 줄입니다. 레코드가 없으면 NXDOMAIN(RCODE 3)을 반환합니다.",
       "contrast": "DNS는 주소록에서 전화번호(IP)를 찾는 과정일 뿐, 실제 HTTP 트래픽이 DNS 서버를 통과해 흐르는 것은 아닙니다.",
-      "related": ["L0-02", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-06"
+      ]
     },
     "isp_router": {
       "name": "인터넷 백본 라우터",
@@ -53,7 +67,10 @@
       "location": "인터넷 · ISP 구간",
       "detail": "중간 라우터는 HTTPS 패킷의 L3 IP 주소만 읽을 뿐 L7 HTTP 경로와 본문(TLS 암호문)은 열어보지 못합니다.",
       "contrast": "중간 백본 라우터는 사설 IP(192.168.x.x, 10.x.x.x)를 경로로 갖지 않으므로 반드시 경계 NAT를 거친 공인 IP만 전달합니다.",
-      "related": ["L0-04", "L0-06"]
+      "related": [
+        "L0-04",
+        "L0-06"
+      ]
     },
     "edge_fw": {
       "name": "경계 방화벽",
@@ -64,7 +81,10 @@
       "location": "데이터센터 외부 경계 (203.0.113.10)",
       "detail": "외부 고객에게 공개된 공인 VIP 203.0.113.10:443을 DMZ 내부 L7 프록시 10.10.10.10:443으로 목적지 주소 변환(DNAT)합니다.",
       "contrast": "방화벽 DROP은 클라이언트가 응답을 기다리다 타임아웃(timed out)되고, 서버 포트가 닫혀 있거나 REJECT 규칙이면 즉시 연결 거부(refused)가 돌아옵니다.",
-      "related": ["L0-06", "L0-02"]
+      "related": [
+        "L0-06",
+        "L0-02"
+      ]
     },
     "l7_proxy": {
       "name": "L7 리버스 프록시 / LB",
@@ -75,7 +95,11 @@
       "location": "DMZ 서브넷 (10.10.10.10:443)",
       "detail": "뒤쪽 API 서버가 모두 비정상이면 프록시는 클라이언트에게 HTTP 502 Bad Gateway 또는 503 Service Unavailable을 반환합니다.",
       "contrast": "L4 로드밸런서는 IP·포트 수준에서 패킷을 넘기지만, L7 프록시는 TLS를 복호화해 URL 경로(/api vs /static), Host 헤더, 쿠키 기반 라우팅까지 처리합니다.",
-      "related": ["L0-02", "L0-04", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-04",
+        "L0-06"
+      ]
     },
     "api_server": {
       "name": "API 서버 (#1/#2)",
@@ -86,7 +110,10 @@
       "location": "내부 앱 서브넷 (10.10.20.11~12:8080)",
       "detail": "여러 대의 무상태(Stateless) API 인스턴스로 수평 확장해 한 대가 장애가 나도 L7 LB 헬스체크로 자동 우회할 수 있습니다.",
       "contrast": "L7 프록시는 클라이언트와의 외부 TCP/TLS 세션을 맡고, API 서버는 프록시와의 내부 HTTP 연결과 DB SQL 세션을 처리합니다.",
-      "related": ["L0-02", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-06"
+      ]
     },
     "pg_db": {
       "name": "PostgreSQL DB",
@@ -97,7 +124,10 @@
       "location": "내부 DB 서브넷 (10.10.30.20:5432)",
       "detail": "DB 연결은 보통 API 서버의 커넥션 풀(Keep-Alive 장기 TCP 세션)로 유지해 매 요청마다 핸드셰이크 비용을 줄입니다.",
       "contrast": "고객 브라우저는 절대로 DB에 직접 연결하지 않으며 항상 방화벽·L7 프록시·API 서버를 거쳐 간접 접근합니다.",
-      "related": ["L0-02", "L0-06"]
+      "related": [
+        "L0-02",
+        "L0-06"
+      ]
     },
     "layer_app": {
       "name": "응용 계층 (L5~L7)",
@@ -108,7 +138,10 @@
       "location": "프로세스(브라우저·웹서버·프록시)",
       "detail": "OSI 모델의 세션(L5)·표현(L6)·응용(L7) 계층은 실제 TCP/IP 스택에서는 응용 계층과 TLS 라이브러리 영역으로 구현됩니다.",
       "contrast": "응용 계층은 메시지의 의미를 정의하고, 하위 L4 전송 계층은 그 바이트를 목적지 포트까지 안전하게 배달하는 역할만 맡습니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "proto_app": {
       "name": "HTTP · DNS · TLS",
@@ -119,7 +152,10 @@
       "location": "L7 / L6 계층",
       "detail": "L7 리버스 프록시, CDN, WAF가 이 계층의 헤더와 경로를 검사·변환합니다.",
       "contrast": "DNS는 주로 UDP 53을, HTTPS는 TCP 443(HTTP/3는 UDP 443 QUIC)을 하위 전송 계층으로 사용합니다.",
-      "related": ["L0-03", "L0-02"]
+      "related": [
+        "L0-03",
+        "L0-02"
+      ]
     },
     "layer_trans": {
       "name": "전송 계층 (L4)",
@@ -130,7 +166,10 @@
       "location": "OS 커널 TCP/UDP 스택",
       "detail": "5-Tuple(프로토콜, 출발지 IP/포트, 목적지 IP/포트)로 하나의 소켓 연결을 유일하게 식별합니다.",
       "contrast": "L3 IP는 호스트(서버)까지만 배달하고, L4 TCP/UDP는 그 서버 안의 특정 프로세스(포트)까지 전달합니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "proto_trans": {
       "name": "TCP · UDP · 포트",
@@ -141,7 +180,10 @@
       "location": "L4 전송 계층",
       "detail": "L4 방화벽과 L4 로드밸런서가 포트 번호와 TCP 연결 상태(SYN/ESTABLISHED)를 기준으로 트래픽을 통제·분산합니다.",
       "contrast": "UDP는 연결 수립(Handshake)이 없어 빠르지만 패킷이 유실되어도 L4 수준에서 자동 재전송하지 않습니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "layer_net": {
       "name": "네트워크 계층 (L3)",
@@ -152,7 +194,10 @@
       "location": "OS 커널 IP 계층 · L3 라우터",
       "detail": "서브넷(CIDR)으로 네트워크 경계를 나누고, 사설 IP와 공인 IP 경계에서 NAT 변환을 수행합니다.",
       "contrast": "L2 주소(MAC)는 같은 LAN 안에서만 통하지만, L3 주소(IP)는 라우터를 넘어 전 세계 목적지를 가리킵니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "proto_net": {
       "name": "IPv4 · IPv6 · ICMP",
@@ -163,7 +208,10 @@
       "location": "L3 네트워크 계층",
       "detail": "ICMP는 포트 번호가 없는 L3 프로토콜(IP Protocol 1)이므로 TCP 포트 열림 여부를 직접 검사하지는 못합니다.",
       "contrast": "ping이 성공해도 방화벽이 TCP 443을 막았거나 웹 서버 프로세스가 꺼져 있으면 HTTPS 접속은 실패합니다.",
-      "related": ["L0-03", "L0-06"]
+      "related": [
+        "L0-03",
+        "L0-06"
+      ]
     },
     "layer_link": {
       "name": "링크·물리 계층 (L1~L2)",
@@ -174,7 +222,10 @@
       "location": "네트워크 카드(NIC) · L2 스위치 · 케이블",
       "detail": "이더넷 기본 최대 페이로드 크기(MTU)는 보통 1500바이트이며, VLAN(802.1Q) 태그로 논리 망을 나눌 수 있습니다.",
       "contrast": "L2 헤더는 다음 라우터에 도착하자마자 벗겨지고 다음 링크용 새 MAC 헤더로 교체됩니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "proto_link": {
       "name": "Ethernet · MAC · ARP",
@@ -185,7 +236,10 @@
       "location": "L2 데이터 링크 계층",
       "detail": "ARP 요청은 같은 LAN 전체(ff:ff:ff:ff:ff:ff)로 브로드캐스트되므로 L3 라우터 너머로는 넘어가지 않습니다.",
       "contrast": "원격 서버(203.0.113.10)로 보낼 때 PC의 이더넷 Dst MAC에는 원격 서버 MAC이 아니라 우리 집 게이트웨이 라우터 MAC이 들어갑니다.",
-      "related": ["L0-03", "L0-04"]
+      "related": [
+        "L0-03",
+        "L0-04"
+      ]
     },
     "metric_bw": {
       "name": "대역폭 (Bandwidth)",
@@ -196,7 +250,10 @@
       "location": "링크·경로 전체의 최소 병목 구간",
       "detail": "전체 경로의 실제 최대 처리량(Throughput)은 경유하는 여러 링크 중 가장 좁은 병목 구간의 대역폭과 TCP 윈도우·손실률에 의해 제한됩니다.",
       "contrast": "대역폭이 넓어도 왕복 지연(RTT)이 높으면 작은 API 요청을 여러 번 주고받는 화면은 여전히 느리게 느껴집니다.",
-      "related": ["L0-05", "L0-02"]
+      "related": [
+        "L0-05",
+        "L0-02"
+      ]
     },
     "metric_rtt": {
       "name": "지연 시간 (Latency · RTT)",
@@ -207,7 +264,10 @@
       "location": "종단 간 왕복 경로 전체",
       "detail": "HTTP Keep-Alive, TLS 1.3(1-RTT), CDN(물리 거리 단축)은 모두 RTT 횟수나 거리 자체를 줄이기 위한 핵심 기법입니다.",
       "contrast": "대역폭은 증설로 늘릴 수 있지만, 서울↔미국 간 광속 전파 지연(RTT 하한선)은 회선을 늘려도 물리적으로 줄일 수 없습니다.",
-      "related": ["L0-05", "L0-02"]
+      "related": [
+        "L0-05",
+        "L0-02"
+      ]
     },
     "metric_jitter": {
       "name": "지터 (Jitter)",
@@ -218,7 +278,9 @@
       "location": "혼잡 링크·무선 구간",
       "detail": "음성 통화(VoIP), 화상회의, 온라인 게임에서는 지터 버퍼를 넘기는 지연 편차가 곧장 음성 끊김과 화면 튐으로 이어집니다.",
       "contrast": "일반 웹 파일 다운로드는 지터의 영향을 덜 받지만 실시간 UDP 스트리밍은 평균 RTT보다 지터에 훨씬 민감합니다.",
-      "related": ["L0-05"]
+      "related": [
+        "L0-05"
+      ]
     },
     "metric_loss": {
       "name": "패킷 손실 (Packet Loss)",
@@ -229,7 +291,9 @@
       "location": "혼잡 라우터 큐 · 불량 케이블 · 무선 구간",
       "detail": "ping이나 mtr로 중간 홉이 아닌 최종 목적지의 손실률을 확인해야 실제 통신 영향 여부를 정확히 판정할 수 있습니다.",
       "contrast": "중간 라우터가 ICMP 응답만 제한(Rate Limit)해 traceroute 중간 홉에 손실이 찍혀도 최종 목적지 손실이 0%라면 정상 경로입니다.",
-      "related": ["L0-05"]
+      "related": [
+        "L0-05"
+      ]
     },
     "impact_web": {
       "name": "웹 · REST API 체감 응답",
@@ -240,7 +304,10 @@
       "location": "클라이언트 브라우저·API 호출자",
       "detail": "curl -w 옵션이나 브라우저 DevTools Network 탭으로 단계별 소요 시간을 분해해 병목 구간을 찾습니다.",
       "contrast": "서버 CPU가 0.01초 만에 응답을 만들어도 네트워크 RTT가 200ms이고 Keep-Alive가 꺼져 있으면 사용자는 0.8초 이상 기다리게 됩니다.",
-      "related": ["L0-05", "L0-02"]
+      "related": [
+        "L0-05",
+        "L0-02"
+      ]
     },
     "impact_stream": {
       "name": "실시간 음성·영상·게임",
@@ -251,7 +318,1024 @@
       "location": "실시간 미디어·화상회의 클라이언트",
       "detail": "지터가 높을 때는 유선 이더넷 전환이나 QoS 우선순위 설정으로 큐잉 편차를 줄입니다.",
       "contrast": "웹·API는 데이터 무결성(TCP 재전송)이 최우선이고, 실시간 음성·영상은 일정한 저지연 도착(낮은 RTT·지터)이 최우선입니다.",
-      "related": ["L0-05"]
+      "related": [
+        "L0-05"
+      ]
+    },
+    "os_stack": {
+      "name": "OS 커널 네트워크 스택",
+      "kind": "System",
+      "short": "소켓 → 프레임 조립",
+      "summary": "애플리케이션 데이터를 TCP/IP/이더넷 프레임으로 조립해 NIC 드라이버로 전달합니다.",
+      "explanation": "운영체제 커널의 네트워크 스택은 소켓 버퍼의 데이터를 받아 L4/L3/L2 헤더를 붙인 뒤 NIC의 송신 링 버퍼(TX Ring)로 넘기고, 수신 시 역순으로 역캡슐화해 앱에 전달합니다.",
+      "location": "호스트 OS 커널",
+      "detail": "고트래픽 서버에서는 링 버퍼 크기와 NAPI 폴링, RSS 다중 큐 분산이 패킷 드롭 방지에 중요합니다.",
+      "contrast": "앱 프로세스는 소켓 read/write만 호출하며 실제 L2~L4 패킷 조립과 재전송은 OS 커널이 처리합니다.",
+      "related": [
+        "L2-01",
+        "LNX-01"
+      ]
+    },
+    "nic_card": {
+      "name": "네트워크 카드 (NIC / PHY)",
+      "kind": "Infrastructure",
+      "short": "MAC · 물리 신호 변조",
+      "summary": "48비트 MAC 주소를 가지고 프레임을 전기·광·무선 신호로 변환해 매체로 송수신합니다.",
+      "explanation": "NIC는 호스트 메모리와 물리 회선 사이의 관문으로, CRC-32(FCS) 오류 검사와 체크섬 오프로딩(Checksum Offload)을 하드웨어로 가속해 CPU 부담을 크게 줄여 줍니다.",
+      "location": "호스트 하드웨어 (PCIe / 가상 vNIC)",
+      "detail": "물리 링크가 연결되지 않으면 커널에 NO-CARRIER 상태를 보고합니다.",
+      "contrast": "NIC는 L1/L2 하드웨어 경계이며, 라우팅 결정이나 방화벽 정책은 상위 OS 커널이 담당합니다.",
+      "related": [
+        "L2-01",
+        "L2-02"
+      ]
+    },
+    "utp_cable": {
+      "name": "UTP 구리 케이블 (Cat6)",
+      "kind": "Infrastructure",
+      "short": "전기 신호 · 최대 100m",
+      "summary": "사무실과 랙 내부에서 1Gbps~10Gbps 전이중 전기 신호를 전달하는 표준 이더넷 케이블입니다.",
+      "explanation": "꼬임쌍선(Twisted Pair) 구조로 전자기 간섭을 줄이며, 최대 유효 거리는 약 100m입니다. 단자 접촉 불량이나 케이블 손상 시 CRC/RX 에러가 증가해 속도가 급락합니다.",
+      "location": "L1 물리 링크 (사무실 · 랙 내부)",
+      "detail": "송수신 쌍이 분리된 Full-Duplex로 동작해 허브 시대와 달리 충돌(Collision)이 발생하지 않습니다.",
+      "contrast": "구리선은 100m 이내 단거리·저비용에 유리하고, 장거리·초고속 백본은 광케이블을 사용합니다.",
+      "related": [
+        "L2-01"
+      ]
+    },
+    "fiber_optic": {
+      "name": "광케이블 (SFP+ / 광섬유)",
+      "kind": "Infrastructure",
+      "short": "빛 펄스 · 초고속·장거리",
+      "summary": "전자기 간섭 없이 빛 펄스로 10G~400Gbps 초고속·장거리 데이터센터 및 ISP 백본을 연결합니다.",
+      "explanation": "단일모드(SMF)는 수십 km 장거리 통신에, 다중모드(MMF)는 데이터센터 건물 내부 고속 연결에 사용됩니다. SFP+/QSFP 광트랜시버 모듈로 스위치와 연결합니다.",
+      "location": "L1 물리 링크 (데이터센터 · 백본)",
+      "detail": "광 감쇠(Rx Power 저하)나 커넥터 오염 시 간헐적 패킷 손실이 발생할 수 있습니다.",
+      "contrast": "UTP보다 비용이 높지만 간섭 면역성, 대역폭, 전송 거리에서 압도적입니다.",
+      "related": [
+        "L2-01"
+      ]
+    },
+    "wifi_radio": {
+      "name": "Wi-Fi 무선 전파 (802.11)",
+      "kind": "Infrastructure",
+      "short": "공유 전파 · CSMA/CA",
+      "summary": "케이블 없이 2.4/5/6GHz 전파를 여러 기기가 시분할로 공유해 프레임을 주고받습니다.",
+      "explanation": "무선 전파는 주변 AP·단말과 같은 채널을 공유하므로 충돌 회피(CSMA/CA) 대기와 전파 감쇠·재전송 때문에 유선 대비 지터(Jitter)와 지연 변동이 큽니다.",
+      "location": "L1/L2 무선 구간",
+      "detail": "WPA3 암호화가 L2 무선 구간을 보호하지만 공용 Wi-Fi에서는 여전히 종단 간 HTTPS(TLS)가 필수입니다.",
+      "contrast": "유선 이더넷은 포트별 독립 전이중이지만 Wi-Fi는 동일 채널 내 기기들이 전파를 경쟁 공유합니다.",
+      "related": [
+        "L2-01",
+        "L0-05"
+      ]
+    },
+    "wifi_ap": {
+      "name": "Wi-Fi 액세스 포인트 (AP)",
+      "kind": "Infrastructure",
+      "short": "무선↔유선 L2 브리지",
+      "summary": "802.11 무선 프레임을 802.3 유선 이더넷 프레임으로 변환해 사내 스위치 망에 연결합니다.",
+      "explanation": "무선 AP는 본질적으로 무선 단말과 유선 LAN을 같은 L2 브로드캐스트 도메인(또는 SSID별 VLAN)으로 이어 주는 브리지 역할을 수행합니다.",
+      "location": "무선 액세스 경계 (L2)",
+      "detail": "기업용 AP는 직원용 SSID를 VLAN 10, 게스트용 SSID를 별도 격리 VLAN으로 태깅해 스위치로 올려보냅니다.",
+      "contrast": "가정용 공유기는 AP + L2 스위치 + L3 NAT 라우터가 한 상자에 합쳐진 복합 장비입니다.",
+      "related": [
+        "L2-01",
+        "L2-05"
+      ]
+    },
+    "l2_loop": {
+      "name": "L2 물리 루프",
+      "kind": "Condition",
+      "short": "이중화 순환 경로",
+      "summary": "스위치 간 케이블이 원형으로 연결되어 프레임이 목적지 없이 영구 순환할 수 있는 상태입니다.",
+      "explanation": "가용성을 위해 스위치 사이를 이중 연결할 때 논리 차단 장치가 없으면 브로드캐스트와 미학습 프레임이 원형 경로를 끝없이 돌게 됩니다.",
+      "location": "L2 스위치 망",
+      "detail": "이더넷 헤더에 TTL이 없어 한 번 루프가 열리면 수 초 만에 전체 링크가 포화됩니다.",
+      "contrast": "L3 루프는 TTL이 0이 되면 자동 소멸하지만 L2 루프는 자연 소멸하지 않습니다.",
+      "related": [
+        "L2-07"
+      ]
+    },
+    "bcast_storm": {
+      "name": "Broadcast Storm",
+      "kind": "Outcome",
+      "short": "브로드캐스트 무한 증폭",
+      "summary": "루프에 갇힌 ARP 등 브로드캐스트 프레임이 모든 스위치 포트로 무한 복제되어 망을 마비시키는 현상입니다.",
+      "explanation": "스위치 CPU와 회선 대역폭이 100% 포화되고 MAC 주소 테이블이 매 밀리초마다 다른 포트로 뒤집히는 MAC Flapping이 동반됩니다.",
+      "location": "동일 VLAN 브로드캐스트 도메인 전체",
+      "detail": "장애 발생 시 루프를 만든 케이블 1개를 물리적으로 분리하거나 STP를 복구해야 즉시 진정됩니다.",
+      "contrast": "VLAN으로 브로드캐스트 도메인을 잘게 나누면 폭풍의 영향 범위를 해당 VLAN 안으로 제한할 수 있습니다.",
+      "related": [
+        "L2-07",
+        "L2-05"
+      ]
+    },
+    "stp_proto": {
+      "name": "STP / RSTP (802.1w)",
+      "kind": "Component",
+      "short": "여분 링크 논리 차단",
+      "summary": "스위치들이 BPDU를 교환해 루트 브리지를 선출하고 루프 경로 1곳을 자동 Blocking 상태로 유지합니다.",
+      "explanation": "평상시에는 루프 없는 트리 토폴로지만 열어 두고, 활성 링크가 끊어지면 차단해 두었던 백업 포트를 수 초(RSTP는 1초 이내) 만에 포워딩으로 전환해 복구합니다.",
+      "location": "L2 스위치 제어 평면",
+      "detail": "단말이 꽂히는 Access 포트에는 PortFast와 BPDU Guard를 켜서 빠른 연결과 임의 스위치 연결 사고를 막습니다.",
+      "contrast": "STP는 평시 백업 링크를 막아 두므로 대역폭이 2배가 되지는 않습니다.",
+      "related": [
+        "L2-07"
+      ]
+    },
+    "lacp_bond": {
+      "name": "LACP 링크 애그리게이션 (802.3ad)",
+      "kind": "Component",
+      "short": "다중 케이블 단일 묶음",
+      "summary": "두 장비 사이의 물리 케이블 2~8개를 하나의 논리 인터페이스(Bond/Port-Channel)로 결합합니다.",
+      "explanation": "STP 입장에서는 케이블 여러 개가 단일 링크 1개로 보이므로 루프가 생기지 않으며, 트래픽 해시 분산으로 대역폭 합산과 케이블 1선 단선 무중단 이중화를 동시에 달성합니다.",
+      "location": "서버 NIC ↔ 스위치 / 스위치 간 업링크",
+      "detail": "Linux에서는 bonding(mode=4 802.3ad)이나 teaming으로 구성하며 스위치 포트와 양단 설정이 일치해야 합니다.",
+      "contrast": "STP는 링크 1개를 예비로 잠가 두지만 LACP는 묶인 링크를 모두 액티브로 활용합니다.",
+      "related": [
+        "L2-07"
+      ]
+    },
+    "ip_public": {
+      "name": "공인 IP (Public IP)",
+      "kind": "Scope",
+      "short": "전 세계 유일 라우팅 주소",
+      "summary": "IANA/KISA와 ISP를 통해 할당되어 글로벌 인터넷 BGP 라우팅 테이블에서 유일하게 도달 가능한 IP입니다.",
+      "explanation": "웹 서비스 진입점(예: 203.0.113.10)이나 홈 라우터 WAN 포트(198.51.100.25)처럼 외부 인터넷과 직접 패킷을 주고받는 경계 장비에 부여합니다.",
+      "location": "인터넷 경계 (WAN · LB · 방화벽)",
+      "detail": "공인 IPv4는 유한 자산이므로 내부 서버 전체에 주지 않고 경계 LB·NAT에만 최소한으로 배치합니다.",
+      "contrast": "사설 IP는 여러 조직에서 중복 사용해도 되지만 공인 IP는 전 세계에서 단 한 곳만 광고할 수 있습니다.",
+      "related": [
+        "L3-02",
+        "L3-06"
+      ]
+    },
+    "ip_private_10": {
+      "name": "10.0.0.0/8 (사설 A대역)",
+      "kind": "Scope",
+      "short": "대규모 사내·클라우드 VPC",
+      "summary": "약 1,677만 개 주소를 제공하는 최대 사설 대역으로 클라우드 VPC와 데이터센터 내부망에 가장 널리 쓰입니다.",
+      "explanation": "예시 데이터센터(10.10.0.0/16), 클라우드 VPC(10.20.0.0/16), 쿠버네티스 Pod/Service 대역처럼 계층적 서브넷 설계가 필요한 환경의 표준 선택지입니다.",
+      "location": "데이터센터 · 클라우드 VPC · K8s",
+      "detail": "서로 다른 VPC를 Peering이나 VPN으로 연결할 때는 10.x 대역이 겹치지 않도록 처음부터 CIDR 계획을 세워야 합니다.",
+      "contrast": "인터넷 백본 라우터는 10.0.0.0/8 패킷을 즉시 폐기하므로 외부 통신 시 반드시 NAT를 거쳐야 합니다.",
+      "related": [
+        "L3-02",
+        "SEC-04"
+      ]
+    },
+    "ip_private_172": {
+      "name": "172.16.0.0/12 (사설 B대역)",
+      "kind": "Scope",
+      "short": "172.16~31 · Docker 기본",
+      "summary": "172.16.0.0부터 172.31.255.255까지 약 104만 개를 제공하는 사설 대역으로 Docker 브리지 기본값에 자주 쓰입니다.",
+      "explanation": "Docker 데몬의 기본 브리지(`docker0`)가 172.17.0.0/16을 사용하므로, 사내 VPN 대역과 충돌하지 않도록 주의해야 합니다.",
+      "location": "컨테이너 브리지 · 중규모 사내망",
+      "detail": "172.32.0.0부터는 사설이 아니라 공인 IP 대역이므로 172.16~31 범위만 사설임을 정확히 기억해야 합니다.",
+      "contrast": "172.16.0.0/12는 정확히 16개의 /16 블록(172.16~172.31)만 포함합니다.",
+      "related": [
+        "L3-02",
+        "LNX-05"
+      ]
+    },
+    "ip_private_192": {
+      "name": "192.168.0.0/16 (사설 C대역)",
+      "kind": "Scope",
+      "short": "홈 LAN · 소규모 사무실",
+      "summary": "가정용 Wi-Fi 공유기와 소규모 사무실에서 가장 흔히 볼 수 있는 192.168.x.x 사설 대역입니다.",
+      "explanation": "본 아틀라스의 클라이언트 홈 LAN(192.168.1.0/24)처럼 공유기가 DHCP로 단말에 자동 할당하고 출구에서 NAT로 인터넷과 연결합니다.",
+      "location": "가정용 공유기 · 소규모 LAN",
+      "detail": "재택 VPN 접속 시 집 공유기(192.168.1.0/24)와 회사 망 대역이 겹치면 라우팅 충돌이 발생할 수 있습니다.",
+      "contrast": "대역 크기가 상대적으로 작아 대규모 클라우드 다중 리전 설계에는 보통 10.0.0.0/8을 선호합니다.",
+      "related": [
+        "L3-02",
+        "L3-06"
+      ]
+    },
+    "ip_loopback": {
+      "name": "127.0.0.0/8 (Loopback)",
+      "kind": "Scope",
+      "short": "자기 자신 내부 통신 전용",
+      "summary": "호스트 자기 자신(localhost, 127.0.0.1) 내부 프로세스 간 통신을 위한 가상 루프백 대역입니다.",
+      "explanation": "127.0.0.1로 보낸 패킷은 OS 커널 내부 `lo` 인터페이스를 돌아 즉시 자기 자신에게 돌아오며 절대로 물리 네트워크 카드로 나가지 않습니다.",
+      "location": "호스트 내부 lo 인터페이스",
+      "detail": "외부에서 접속해야 하는 서버가 실수로 127.0.0.1에만 LISTEN하면 원격 접속이 모두 Connection refused로 거절됩니다.",
+      "contrast": "0.0.0.0 바인딩은 모든 인터페이스 수신을 뜻하고, 127.0.0.1 바인딩은 로컬 전용 수신을 뜻합니다.",
+      "related": [
+        "L3-02",
+        "LNX-06"
+      ]
+    },
+    "ip_linklocal": {
+      "name": "169.254.0.0/16 (Link-Local)",
+      "kind": "Scope",
+      "short": "DHCP 실패 · 클라우드 IMDS",
+      "summary": "라우터를 넘지 않는 단일 링크 전용 자동 할당 대역이며, 클라우드에서는 인스턴스 메타데이터 주소로 활용됩니다.",
+      "explanation": "PC에서 DHCP 서버 응답을 못 받으면 APIPA로 169.254.x.x가 붙어 인터넷이 안 되며, AWS/GCP/Azure VM 내부에서는 169.254.169.254로 임시 자격 증명과 메타데이터를 조회합니다.",
+      "location": "단일 링크 / 클라우드 VM 메타데이터",
+      "detail": "클라우드 보안 사고(SSRF)에서 공격자가 169.254.169.254를 노리므로 IMDSv2(토큰 필수) 사용이 권장됩니다.",
+      "contrast": "같은 사설 성격이지만 라우터가 절대 다른 서브넷으로 포워딩하지 않는 링크 한정 대역입니다.",
+      "related": [
+        "L3-02",
+        "SEC-04"
+      ]
+    },
+    "cidr_prefix": {
+      "name": "네트워크 접두사 (/N)",
+      "kind": "Component",
+      "short": "고정되는 상위 N비트",
+      "summary": "IPv4 32비트 중 서브넷을 식별하기 위해 앞쪽에서 고정하는 비트 길이(예: /24는 앞 24비트)입니다.",
+      "explanation": "출발지 IP와 목적지 IP에 각각 서브넷 마스크를 비트 AND 연산했을 때 결과가 같으면 같은 LAN(직접 ARP 전송), 다르면 다른 망(기본 게이트웨이 전송)으로 판정합니다.",
+      "location": "서브넷 마스크 · 라우팅 테이블",
+      "detail": "숫자 N이 클수록 네트워크 범위는 좁아지고(예: /28은 16개), 작을수록 넓어집니다(예: /16은 65,536개).",
+      "contrast": "접두사가 긴 경로(/24)가 짧은 경로(/16, /0)보다 라우팅 테이블에서 항상 우선합니다.",
+      "related": [
+        "L3-03",
+        "L3-04"
+      ]
+    },
+    "cidr_hostbits": {
+      "name": "호스트 비트 (32 - N)",
+      "kind": "Component",
+      "short": "할당 가능 주소 폭 결정",
+      "summary": "전체 32비트에서 접두사 N을 뺀 나머지 비트로, 서브넷 안의 총 주소 수(2^(32-N))를 결정합니다.",
+      "explanation": "예를 들어 /26은 호스트 비트가 6비트이므로 2^6 = 64개 주소를 가지며, 네트워크 주소와 브로드캐스트 주소 2개를 제외한 62개를 단말에 줄 수 있습니다.",
+      "location": "서브넷 내부 주소 공간",
+      "detail": "서브넷을 절반으로 쪼갤 때마다 접두사가 +1 늘어나고(/24 → /25 두 개) 호스트 수는 정확히 절반이 됩니다.",
+      "contrast": "호스트 비트가 0개인 /32는 범위가 아니라 단일 IP 주소 정확 일치를 표현합니다.",
+      "related": [
+        "L3-03"
+      ]
+    },
+    "net_addr": {
+      "name": "네트워크 주소 (첫 주소)",
+      "kind": "Condition",
+      "short": "호스트 비트 전부 0",
+      "summary": "서브넷 대역 자체를 대표하는 가장 첫 번째 주소(예: 192.168.1.0/24의 .0)입니다.",
+      "explanation": "라우팅 테이블과 방화벽 정책에서 서브넷 전체를 가리킬 때 사용하며 일반 호스트 IP로는 할당하지 않습니다.",
+      "location": "서브넷 범위 최하단",
+      "detail": "/26 대역은 0, 64, 128, 192처럼 블록 크기(64)의 배수에서만 시작할 수 있습니다.",
+      "contrast": "네트워크 주소는 호스트 비트가 모두 0이고, 브로드캐스트 주소는 모두 1입니다.",
+      "related": [
+        "L3-03"
+      ]
+    },
+    "usable_hosts": {
+      "name": "사용 가능 호스트 범위",
+      "kind": "Outcome",
+      "short": "게이트웨이·서버 할당 IP",
+      "summary": "네트워크 주소 다음부터 브로드캐스트 직전까지 실제 PC·서버·게이트웨이에 부여하는 IP 범위입니다.",
+      "explanation": "192.168.1.0/24에서는 192.168.1.1(보통 게이트웨이)부터 192.168.1.254까지 총 254개를 사용할 수 있습니다.",
+      "location": "서브넷 내부 유효 구간",
+      "detail": "클라우드 VPC에서는 .1~.3까지 플랫폼 예약이므로 실제 할당은 .4부터 시작합니다.",
+      "contrast": "실제 장비 수가 늘어날 것을 고려해 서브넷 크기를 넉넉히 잡아야 추후 CIDR 재설계를 피합니다.",
+      "related": [
+        "L3-03",
+        "SEC-04"
+      ]
+    },
+    "bcast_addr": {
+      "name": "브로드캐스트 주소 (끝 주소)",
+      "kind": "Condition",
+      "short": "호스트 비트 전부 1",
+      "summary": "해당 서브넷 안의 모든 호스트에게 동시에 패킷을 보내는 마지막 주소(예: 192.168.1.255)입니다.",
+      "explanation": "서브넷의 호스트 비트가 모두 1인 주소로, L3 라우터는 브로드캐스트 패킷을 다른 서브넷으로 넘기지 않고 경계에서 차단합니다.",
+      "location": "서브넷 범위 최상단",
+      "detail": "예를 들어 10.20.1.64/26 대역의 브로드캐스트 주소는 10.20.1.127입니다.",
+      "contrast": "IPv6에서는 브로드캐스트 주소 개념을 폐지하고 멀티캐스트로 대체했습니다.",
+      "related": [
+        "L3-03",
+        "L3-08"
+      ]
+    },
+    "v4_stack": {
+      "name": "IPv4 스택 (32비트)",
+      "kind": "System",
+      "short": "43억 주소 · 20B+ 헤더",
+      "summary": "현재 인터넷의 주축이지만 주소 고갈로 사설 IP + NAT 구조에 강하게 의존하는 프로토콜입니다.",
+      "explanation": "점 표기 10진수 4옥텟(예: 203.0.113.10)으로 표현하며, 라우터 통과마다 헤더 체크섬을 재계산하고 필요 시 단편화를 지원합니다.",
+      "location": "OS 커널 IPv4 스택",
+      "detail": "DNS에서는 A 레코드로 IPv4 주소를 질의합니다.",
+      "contrast": "IPv4는 주소 공간이 작아 NAT가 보편화되었지만 IPv6는 단말마다 글로벌 공인 주소를 줄 수 있습니다.",
+      "related": [
+        "L3-08",
+        "L3-01"
+      ]
+    },
+    "v4_arp_nat": {
+      "name": "ARP + NAT 의존 구조",
+      "kind": "Component",
+      "short": "브로드캐스트·주소 변환",
+      "summary": "IPv4 환경에서 이웃 MAC 조회(ARP)와 공인 IP 공유(NAT)를 떠받치는 보조 메커니즘입니다.",
+      "explanation": "같은 LAN에서는 브로드캐스트 ARP를 사용하고, 인터넷 경계에서는 사설 IP를 공인 IP로 변환하는 NAT 상태 테이블을 유지해야 합니다.",
+      "location": "IPv4 LAN 및 경계 라우터",
+      "detail": "NAT는 P2P 직통 연결이나 원본 클라이언트 IP 추적을 복잡하게 만드는 부작용이 있습니다.",
+      "contrast": "IPv6는 브로드캐스트 ARP 대신 멀티캐스트 NDP를 쓰며 일반 단말 통신에 NAT가 불필요합니다.",
+      "related": [
+        "L3-08",
+        "L3-06"
+      ]
+    },
+    "v6_stack": {
+      "name": "IPv6 스택 (128비트)",
+      "kind": "System",
+      "short": "고정 40B 헤더 · 무한 주소",
+      "summary": "3.4×10^38개의 사실상 무한한 주소와 단순화된 40바이트 고정 헤더를 제공하는 차세대 IP입니다.",
+      "explanation": "콜론으로 구분된 16진수 8블록(예: 2001:db8::10)으로 표기하며, 헤더 체크섬과 중간 단편화를 제거해 고속 라우터 처리에 최적화되었습니다.",
+      "location": "OS 커널 IPv6 스택",
+      "detail": "DNS에서는 AAAA 레코드로 질의하며, 모바일 통신망(5G/LTE)과 주요 클라우드 CDN에서 이미 광범위하게 쓰입니다.",
+      "contrast": "IPv4의 TTL 필드는 IPv6에서 Hop Limit라는 이름으로 동일한 역할을 수행합니다.",
+      "related": [
+        "L3-08"
+      ]
+    },
+    "v6_ndp_slaac": {
+      "name": "NDP + SLAAC 자동 구성",
+      "kind": "Component",
+      "short": "멀티캐스트 이웃·자동 IP",
+      "summary": "ICMPv6 기반 멀티캐스트로 이웃 MAC을 찾고 라우터 광고만으로 IPv6 주소를 자동 생성합니다.",
+      "explanation": "브로드캐스트 폭풍 없이 필요한 멀티캐스트 그룹에만 질의(Neighbor Solicitation)하고, DHCP 서버 없이도 호스트 스스로 글로벌 IPv6 주소를 구성할 수 있습니다.",
+      "location": "IPv6 링크 계층 연동",
+      "detail": "fe80::/10 링크로컬 주소가 모든 IPv6 인터페이스에 자동 부여되어 이웃 탐색에 사용됩니다.",
+      "contrast": "IPv4의 ARP + DHCP 역할을 IPv6에서는 NDP(ICMPv6)와 SLAAC가 통합·현대화했습니다.",
+      "related": [
+        "L3-08"
+      ]
+    },
+    "dual_stack": {
+      "name": "듀얼스택 · Happy Eyeballs",
+      "kind": "Outcome",
+      "short": "IPv4·IPv6 동시 운영",
+      "summary": "서버와 클라이언트가 IPv4와 IPv6를 모두 활성화해 기존 인터넷과 호환성을 유지하며 전환하는 표준 전략입니다.",
+      "explanation": "DNS에 A와 AAAA 레코드를 함께 등록하면 최신 브라우저는 Happy Eyeballs(RFC 8305)로 IPv6 연결을 먼저 시도하되 수십 ms 지연되면 즉시 IPv4로 폴백해 사용자 체감 지연을 막습니다.",
+      "location": "현대 클라이언트·CDN·클라우드 경계",
+      "detail": "AWS ALB나 Cloudflare 등 앞단에서 듀얼스택으로 받고 내부 백엔드는 IPv4로 중계하는 구성도 흔합니다.",
+      "contrast": "순수 IPv6-only 환경에서는 IPv4 서버와 통신하기 위해 NAT64/DNS64 변환 게이트웨이가 필요합니다.",
+      "related": [
+        "L3-08",
+        "L7-02"
+      ]
+    },
+    "cli_tab1": {
+      "name": "브라우저 탭 #1",
+      "kind": "Host",
+      "short": "임시 포트 :51432",
+      "summary": "동일 PC에서 첫 번째 TCP 연결을 열 때 OS가 배정한 고유 임시 포트(:51432)를 사용합니다.",
+      "explanation": "클라이언트 애플리케이션이 connect()를 호출하면 커널이 사용 중이지 않은 임시 포트를 자동 선택해 출발지 포트로 할당합니다.",
+      "location": "클라이언트 PC (192.168.1.10:51432)",
+      "detail": "연결이 닫히면 TIME_WAIT을 거친 뒤 다시 풀로 반환됩니다.",
+      "contrast": "출발지 임시 포트가 다르므로 같은 PC에서 같은 웹 서버 443 포트로 수십 개의 동시 연결을 열 수 있습니다.",
+      "related": [
+        "L4-01",
+        "L4-04"
+      ]
+    },
+    "cli_tab2": {
+      "name": "브라우저 탭 #2",
+      "kind": "Host",
+      "short": "임시 포트 :51433",
+      "summary": "같은 PC에서 동시에 연 두 번째 연결이 서로 다른 임시 포트(:51433)를 할당받아 충돌 없이 통신합니다.",
+      "explanation": "OS 커널은 응답 패킷의 목적지 포트 번호(51432 vs 51433)를 보고 정확히 어느 브라우저 탭 소켓에 데이터를 넘길지 분리합니다.",
+      "location": "클라이언트 PC (192.168.1.10:51433)",
+      "detail": "아웃바운드 연결이 초당 수천 건 폭주하는 프록시 서버에서는 임시 포트 범위(`ip_local_port_range`) 고갈을 모니터링해야 합니다.",
+      "contrast": "서버 포트는 443으로 고정되어 있지만 클라이언트 포트는 매 연결마다 달라집니다.",
+      "related": [
+        "L4-01"
+      ]
+    },
+    "five_tuple": {
+      "name": "5-Tuple 소켓 식별자",
+      "kind": "Component",
+      "short": "프로토콜·Src/Dst IP·Port",
+      "summary": "프로토콜, 출발지 IP, 출발지 포트, 목적지 IP, 목적지 포트 5개 조합으로 모든 TCP/UDP 세션을 유일하게 구분합니다.",
+      "explanation": "OS 커널 소켓 테이블, 방화벽 conntrack, L4 로드밸런서 해시 분산 모두 이 5-Tuple을 기본 키로 삼아 패킷이 어느 연결 소속인지 즉시 찾아냅니다.",
+      "location": "OS 커널 · 방화벽 · LB 상태 테이블",
+      "detail": "5개 요소 중 단 하나(예: 클라이언트 IP 또는 임시 포트)만 달라도 완전히 독립된 연결로 처리됩니다.",
+      "contrast": "서버 수신 포트 번호 하나만으로는 클라이언트를 구분할 수 없으며 반드시 5-Tuple 전체로 식별합니다.",
+      "related": [
+        "L4-01",
+        "LNX-03"
+      ]
+    },
+    "port_443": {
+      "name": "HTTPS 수신 소켓 (:443)",
+      "kind": "Container",
+      "short": "Well-known · 다중 수락",
+      "summary": "L7 프록시 또는 웹 서버가 TCP 443 포트에서 LISTEN하며 수많은 클라이언트의 동시 연결을 수락합니다.",
+      "explanation": "accept()로 새 연결이 수락될 때마다 5-Tuple이 고유한 별도 연결 소켓이 생성되어 기존 LISTEN 소켓을 막지 않고 병렬 처리합니다.",
+      "location": "L7 프록시 (10.10.10.10:443)",
+      "detail": "Linux에서 1024 미만 포트를 바인딩하려면 root 권한이나 CAP_NET_BIND_SERVICE 역량이 필요합니다.",
+      "contrast": "LISTEN 소켓은 새 연결을 받는 문지기 1개이고, ESTABLISHED 소켓은 연결된 클라이언트 수만큼 생성됩니다.",
+      "related": [
+        "L4-01",
+        "L4-04"
+      ]
+    },
+    "port_5432": {
+      "name": "DB 수신 소켓 (:5432)",
+      "kind": "Data store",
+      "short": "내부망 전용 서비스 포트",
+      "summary": "PostgreSQL이 내부 DB 서브넷의 TCP 5432 포트에서 API 서버의 SQL 연결을 수신합니다.",
+      "explanation": "외부 방화벽에서는 5432 포트를 닫고 내부 앱 서브넷의 API 서버만 접근하도록 제한해 데이터 노출을 막습니다.",
+      "location": "PostgreSQL DB (10.10.30.20:5432)",
+      "detail": "API 서버는 보통 커넥션 풀로 소수의 장기 TCP 5432 세션을 유지해 매 SQL마다 핸드셰이크 비용을 절약합니다.",
+      "contrast": "클라이언트↔프록시(:443)와 API↔DB(:5432)는 서로 완전히 별개의 5-Tuple TCP 연결입니다.",
+      "related": [
+        "L4-01",
+        "L0-06"
+      ]
+    },
+    "cc_slowstart": {
+      "name": "Slow Start (초기 가속)",
+      "kind": "Condition",
+      "short": "RTT마다 cwnd 2배 증가",
+      "summary": "새 TCP 연결 초기(약 10 MSS)에 가용 대역폭을 빠르게 찾기 위해 혼잡 윈도우를 지수적으로 늘리는 구간입니다.",
+      "explanation": "네트워크 여유 용량을 모르는 상태에서 보수적으로 시작하되, 정상 ACK가 돌아올 때마다 윈도우를 2배로 늘려 수 RTT 안에 회선 속도에 근접합니다.",
+      "location": "송신 측 OS 커널 TCP 스택",
+      "detail": "초기 윈도우(initcwnd)가 10 MSS이므로 약 14KB 이하의 작은 응답은 1 RTT 만에 전송이 끝납니다.",
+      "contrast": "이름은 Slow이지만 실제로는 지수적(Exponential)으로 가장 빠르게 가속하는 구간입니다.",
+      "related": [
+        "L4-06"
+      ]
+    },
+    "cc_avoid": {
+      "name": "Congestion Avoidance",
+      "kind": "Condition",
+      "short": "임계치 이후 선형 증가",
+      "summary": "혼잡 임계치(ssthresh)에 도달한 뒤 포화를 피하기 위해 매 RTT당 1 MSS씩 조심스럽게 속도를 올리는 구간입니다.",
+      "explanation": "가용 대역폭 상한에 가까워졌으므로 급가속을 멈추고 선형으로 여유분을 탐색하며 안정적인 전송률을 유지합니다.",
+      "location": "송신 측 OS 커널 TCP 스택",
+      "detail": "이 구간에서 대역폭 효율이 가장 안정적으로 유지됩니다.",
+      "contrast": "Slow Start는 지수 증가, Congestion Avoidance는 선형 증가로 포화 충격을 줄입니다.",
+      "related": [
+        "L4-06"
+      ]
+    },
+    "cc_recovery": {
+      "name": "Fast Recovery (감속·복구)",
+      "kind": "Condition",
+      "short": "손실 감지 시 cwnd 축소",
+      "summary": "중복 ACK나 타임아웃으로 패킷 유실을 감지하면 전송률을 낮추고 유실 패킷을 복구하는 구간입니다.",
+      "explanation": "중복 ACK 3회 시에는 윈도우를 절반 수준으로 줄여 빠르게 복구하고(Fast Recovery), 심각한 타임아웃(RTO) 시에는 바닥(1 MSS)부터 다시 Slow Start를 수행합니다.",
+      "location": "송신 측 OS 커널 TCP 스택",
+      "detail": "패킷 손실이 1%만 생겨도 CUBIC의 처리량이 크게 떨어지는 이유가 바로 이 반복 감속 때문입니다.",
+      "contrast": "중복 ACK에 의한 빠른 복구보다 타임아웃(RTO)에 의한 감속이 성능 타격이 훨씬 큽니다.",
+      "related": [
+        "L4-06",
+        "L4-05"
+      ]
+    },
+    "cc_cubic": {
+      "name": "TCP CUBIC",
+      "kind": "Component",
+      "short": "손실 기반 · Linux 기본",
+      "summary": "패킷 손실 발생 시점의 최대 윈도우를 기억하고 3차 함수 곡선으로 빠르게 복귀하는 Linux 기본 혼잡 제어입니다.",
+      "explanation": "대역폭이 크고 RTT가 긴 장거리 고속망(LFN)에서 기존 Reno보다 빠르게 속도를 회복하도록 설계되어 대부분의 Linux 서버 기본값으로 사용됩니다.",
+      "location": "Linux 커널 (`net.ipv4.tcp_congestion_control`)",
+      "detail": "하지만 라우터 버퍼가 가득 차 손실이 날 때까지 계속 채우는 특성 때문에 버퍼블로트(지연 증가)가 생길 수 있습니다.",
+      "contrast": "CUBIC은 손실(Loss)을 혼잡 신호로 쓰고, BBR은 실측 대역폭과 RTT 지연을 혼잡 신호로 씁니다.",
+      "related": [
+        "L4-06"
+      ]
+    },
+    "cc_bbr": {
+      "name": "TCP BBR",
+      "kind": "Component",
+      "short": "대역폭·RTT 기반 (Google)",
+      "summary": "패킷 손실을 기다리지 않고 병목 대역폭(BtlBw)과 최소 RTT를 추정해 최적 전송률(Pacing)을 유지합니다.",
+      "explanation": "무선 망이나 해저 케이블처럼 약간의 랜덤 패킷 손실이 있는 환경에서도 손실만으로 속도를 반토막 내지 않아 체감 속도와 지연을 크게 개선합니다.",
+      "location": "Linux 커널 (`tcp_bbr` 모듈)",
+      "detail": "sysctl `net.ipv4.tcp_congestion_control=bbr`로 서버 단에서 단독 적용해도 클라이언트 다운로드 성능이 향상됩니다.",
+      "contrast": "기존 CUBIC과 달리 송신 측만 BBR을 켜도 즉시 효과를 볼 수 있습니다.",
+      "related": [
+        "L4-06"
+      ]
+    },
+    "dns_a": {
+      "name": "A 레코드 (IPv4)",
+      "kind": "API object",
+      "short": "도메인 → IPv4 매핑",
+      "summary": "도메인 이름(shop.example.test)을 32비트 IPv4 주소(203.0.113.10)로 직접 연결하는 가장 기본적인 DNS 레코드입니다.",
+      "explanation": "클라이언트가 IPv4 접속을 시도할 때 조회하며, 여러 개의 A 레코드를 등록해 라운드로빈 형태로 간단한 분산 효과를 낼 수도 있습니다.",
+      "location": "권한 네임서버 영역 파일",
+      "detail": "각 레코드에는 캐시 수명(TTL, 초)이 붙습니다.",
+      "contrast": "A 레코드는 IPv4(32비트), AAAA 레코드는 IPv6(128비트) 주소를 반환합니다.",
+      "related": [
+        "L7-02",
+        "L7-01"
+      ]
+    },
+    "dns_aaaa": {
+      "name": "AAAA 레코드 (IPv6)",
+      "kind": "API object",
+      "short": "도메인 → IPv6 매핑",
+      "summary": "도메인 이름을 128비트 IPv6 주소로 매핑하는 듀얼스택 필수 레코드입니다.",
+      "explanation": "A 레코드보다 4배 긴 128비트 주소를 뜻해 AAAA(Quad-A)라고 부르며, 듀얼스택 클라이언트가 Happy Eyeballs로 우선 연결을 시도합니다.",
+      "location": "권한 네임서버 영역 파일",
+      "detail": "IPv6를 실제로 지원하지 않는 서버에 잘못된 AAAA가 남아 있으면 일부 모바일 사용자만 지연·오류를 겪습니다.",
+      "contrast": "IPv4 전용 서버라면 A 레코드만 유지하고 불필요한 AAAA를 두지 않아야 합니다.",
+      "related": [
+        "L7-02",
+        "L3-08"
+      ]
+    },
+    "dns_cname": {
+      "name": "CNAME 레코드 (별칭)",
+      "kind": "API object",
+      "short": "도메인 → 다른 도메인",
+      "summary": "한 도메인(www.shop.example.test)을 다른 정식 도메인(예: 클라우드 LB DNS 이름)의 별칭으로 연결합니다.",
+      "explanation": "클라우드 ALB나 CDN처럼 뒤쪽 IP가 수시로 바뀌는 관리형 엔드포인트에 연결할 때 IP 대신 도메인 이름으로 위임해 자동 추적하게 합니다.",
+      "location": "권한 네임서버 영역 파일",
+      "detail": "CNAME을 조회하면 리졸버가 가리키는 정식 도메인의 A/AAAA를 한 번 더 조회해 최종 IP를 얻습니다.",
+      "contrast": "루트 도메인(Zone Apex, 예: example.test)에는 표준 DNS 규칙상 CNAME을 둘 수 없어 클라우드 ALIAS 레코드를 씁니다.",
+      "related": [
+        "L7-02"
+      ]
+    },
+    "dns_ns": {
+      "name": "NS 레코드 (네임서버 위임)",
+      "kind": "API object",
+      "short": "권한 네임서버 지정",
+      "summary": "특정 도메인 영역의 공식 레코드를 관리하는 권한(Authoritative) 네임서버 목록을 지정합니다.",
+      "explanation": "상위 TLD 서버가 example.test 질의를 받았을 때 어느 DNS 제공자(Route 53, Cloudflare 등)에 물어봐야 하는지 안내하는 위임 이정표입니다.",
+      "location": "상위 존 및 권한 존",
+      "detail": "가용성을 위해 보통 서로 다른 네트워크에 위치한 2~4개의 NS 레코드를 등록합니다.",
+      "contrast": "NS는 '누가 답을 알고 있는가'를 알려 주고, A/AAAA는 실제 서버 IP를 알려 줍니다.",
+      "related": [
+        "L7-02",
+        "L7-01"
+      ]
+    },
+    "dns_mx": {
+      "name": "MX 레코드 (메일 교환)",
+      "kind": "API object",
+      "short": "이메일 수신 서버·우선순위",
+      "summary": "특정 도메인(@example.test)으로 발송된 이메일을 수신할 메일 서버 호스트명과 우선순위를 지정합니다.",
+      "explanation": "우선순위 숫자가 낮을수록(예: 10이 20보다 우선) 먼저 시도되며, 주 메일 서버 장애 시 차순위 메일 서버로 자동 우회합니다.",
+      "location": "권한 네임서버 영역 파일",
+      "detail": "MX 대상에는 IP 주소나 CNAME이 아닌 정식 호스트명(A 레코드를 가진 이름)을 적어야 합니다.",
+      "contrast": "웹 접속은 A/AAAA를 보고, 이메일 발송 서버(SMTP)는 MX 레코드를 조회합니다.",
+      "related": [
+        "L7-02"
+      ]
+    },
+    "dns_txt": {
+      "name": "TXT 레코드 (텍스트·검증)",
+      "kind": "API object",
+      "short": "SPF·DKIM·소유권 증명",
+      "summary": "임의의 텍스트 메타데이터를 저장해 도메인 소유권 확인, SSL 발급(DNS-01), 이메일 스팸 방지(SPF/DKIM/DMARC)에 사용합니다.",
+      "explanation": "클라우드 서비스나 Let's Encrypt 인증 기관이 '이 도메인의 진짜 소유자인가'를 확인할 때 무작위 토큰 문자열을 TXT 레코드에 올리게 합니다.",
+      "location": "권한 네임서버 영역 파일",
+      "detail": "이메일 발신 서버 IP를 제한하는 SPF 정책이 누락되면 정상 알림 메일이 스팸함으로 분류됩니다.",
+      "contrast": "패킷 라우팅용 IP가 아니라 보안 검증과 정책 선언용 텍스트 레코드입니다.",
+      "related": [
+        "L7-02"
+      ]
+    },
+    "http11": {
+      "name": "HTTP/1.1",
+      "kind": "Component",
+      "short": "텍스트 · 연결당 1요청 순차",
+      "summary": "사람이 읽을 수 있는 텍스트 헤더와 Keep-Alive를 사용하지만 단일 TCP 연결에서 요청·응답을 순차 처리하는 프로토콜입니다.",
+      "explanation": "앞선 느린 응답이 끝나야 다음 응답이 올 수 있어(HTTP HOL) 브라우저는 도메인당 최대 6개의 TCP 연결을 동시에 열어 병렬성을 확보합니다.",
+      "location": "L7 응용 계층 (TCP 위)",
+      "detail": "내부 리버스 프록시↔백엔드 구간이나 간단한 디버깅(curl)에서 여전히 널리 사용됩니다.",
+      "contrast": "HTTP/1.1은 텍스트 기반 순차 처리이고, HTTP/2부터는 바이너리 프레임 다중화를 도입했습니다.",
+      "related": [
+        "L7-06",
+        "L7-05"
+      ]
+    },
+    "http2": {
+      "name": "HTTP/2 (h2)",
+      "kind": "Component",
+      "short": "바이너리 · 단일 TCP 다중화",
+      "summary": "단일 TCP 연결 위에서 여러 요청·응답 스트림을 바이너리 프레임으로 섞어 동시에 주고받고 HPACK으로 헤더를 압축합니다.",
+      "explanation": "수십 개의 정적 자산과 API를 TCP 1개로 병렬 처리해 핸드셰이크 비용과 헤더 중복 크기를 크게 줄였으며 gRPC의 기반 전송 계층입니다.",
+      "location": "L7 응용 계층 (TCP+TLS 위)",
+      "detail": "TLS ALPN 확장(`h2`)으로 핸드셰이크 중 추가 왕복 없이 협상합니다.",
+      "contrast": "HTTP 계층의 HOL은 해결했지만 아래쪽 TCP 연결이 1개이므로 TCP 패킷 손실 시 전 스트림이 멈추는 한계가 남습니다.",
+      "related": [
+        "L7-06",
+        "L7-10"
+      ]
+    },
+    "tcp_hol": {
+      "name": "TCP HOL 블로킹",
+      "kind": "Condition",
+      "short": "1패킷 유실 → 전 스트림 정지",
+      "summary": "HTTP/2가 공유하는 단일 TCP 연결에서 패킷 하나만 유실되어도 재전송 전까지 무관한 다른 스트림까지 커널에서 대기하는 현상입니다.",
+      "explanation": "TCP는 바이트 스트림의 엄격한 순서를 보장하므로, 커널은 빠져 있는 앞 바이트가 채워질 때까지 뒤에 도착한 다른 HTTP/2 스트림 프레임을 앱에 넘기지 못합니다.",
+      "location": "OS 커널 TCP 수신 버퍼",
+      "detail": "패킷 손실이 잦은 모바일·무선 네트워크에서 HTTP/2 성능이 급격히 떨어지는 주원인입니다.",
+      "contrast": "HTTP/3(QUIC)는 UDP 위에서 스트림마다 독립 재전송을 구현해 이 제약을 완전히 없앴습니다.",
+      "related": [
+        "L7-06",
+        "L4-05"
+      ]
+    },
+    "http3": {
+      "name": "HTTP/3 (QUIC)",
+      "kind": "Component",
+      "short": "UDP 443 · TLS 1.3 내장",
+      "summary": "TCP 대신 UDP 443 위의 QUIC 전송 프로토콜을 사용해 연결 수립 지연과 TCP HOL 블로킹을 동시에 해결한 차세대 HTTP입니다.",
+      "explanation": "전송 핸드셰이크와 TLS 1.3 암호화를 하나로 합쳐 최초 연결을 1-RTT(재접속 시 0-RTT)로 줄이고, QPACK 헤더 압축과 독립 스트림을 제공합니다.",
+      "location": "L7/L4 사용자 공간 QUIC 스택",
+      "detail": "브라우저는 서버의 `Alt-Svc: h3=\":443\"` 헤더를 보고 HTTP/3로 자동 전환합니다.",
+      "contrast": "UDP를 쓰지만 QUIC 내부에서 혼잡 제어와 스트림별 신뢰 재전송을 완벽히 수행합니다.",
+      "related": [
+        "L7-06",
+        "L4-02"
+      ]
+    },
+    "quic_benefit": {
+      "name": "QUIC 연결 마이그레이션",
+      "kind": "Outcome",
+      "short": "Wi-Fi↔5G 끊김 없는 세션",
+      "summary": "4-Tuple(IP/포트) 대신 64비트 Connection ID로 연결을 식별해 모바일에서 네트워크가 바뀌어도 세션이 끊어지지 않습니다.",
+      "explanation": "지하철에서 Wi-Fi가 끊겨 5G로 IP가 바뀌면 기존 TCP 연결은 모두 끊어져 재연결해야 하지만, QUIC은 Connection ID를 유지해 즉시 이어서 전송합니다.",
+      "location": "모바일 클라이언트 ↔ CDN/엣지",
+      "detail": "대부분의 글로벌 CDN과 주요 클라우드 LB가 HTTP/3(QUIC)을 기본 지원합니다.",
+      "contrast": "TCP는 IP가 바뀌면 5-Tuple이 달라져 연결이 즉시 끊기지만 QUIC은 Connection ID로 세션을 유지합니다.",
+      "related": [
+        "L7-06"
+      ]
+    },
+    "nic_rx": {
+      "name": "NIC 하드웨어 수신부",
+      "kind": "Infrastructure",
+      "short": "프레임 수신·CRC 검증",
+      "summary": "물리 회선에서 들어온 신호를 프레임으로 복원하고 FCS(CRC-32) 오류가 없는 정상 프레임만 호스트 메모리로 넘깁니다.",
+      "explanation": "수신 오류가 난 프레임은 드라이버로 올리지 않고 하드웨어에서 폐기하며, RSS(Receive Side Scaling)로 여러 CPU 코어 큐에 분산합니다.",
+      "location": "서버 물리/가상 NIC",
+      "detail": "`ethtool -S eth0` 명령으로 하드웨어 수준 드롭·CRC 오류를 확인할 수 있습니다.",
+      "contrast": "NIC 수준 드롭은 OS 방화벽에 닿기도 전에 발생하므로 `tcpdump`에도 보이지 않을 수 있습니다.",
+      "related": [
+        "LNX-01",
+        "L2-01"
+      ]
+    },
+    "ring_buf": {
+      "name": "DMA Ring Buffer",
+      "kind": "Component",
+      "short": "NIC ↔ 커널 메모리 큐",
+      "summary": "NIC와 커널 드라이버가 패킷 포인터를 주고받는 고정 크기 순환 메모리 대기열입니다.",
+      "explanation": "트래픽이 순간 폭주할 때 CPU가 SoftIRQ로 꺼내 가는 속도보다 유입이 빠르면 링 버퍼가 넘쳐 패킷 드롭이 발생합니다.",
+      "location": "커널 메모리 (NIC 드라이버)",
+      "detail": "`ethtool -g eth0`로 현재/최대 링 버퍼 크기를 조회하고 `-G`로 늘릴 수 있습니다.",
+      "contrast": "링 버퍼는 L2 드라이버 큐이고, 소켓 버퍼(`rmem`/`wmem`)는 L4 TCP 연결별 큐입니다.",
+      "related": [
+        "LNX-01"
+      ]
+    },
+    "kern_ip_nf": {
+      "name": "커널 IP · netfilter 엔진",
+      "kind": "System",
+      "short": "라우팅·NAT·방화벽 처리",
+      "summary": "`sk_buff` 패킷에 대해 라우팅 테이블(LPM), conntrack 상태 추적, iptables/nftables 방화벽·NAT 규칙을 실행하는 커널 핵심 경로입니다.",
+      "explanation": "수신 패킷이 로컬 앱으로 올라갈지 다른 인터페이스(컨테이너·원격 망)로 포워딩될지 결정하고 보안 정책을 집행합니다.",
+      "location": "Linux 커널 네트워크 서브시스템",
+      "detail": "conntrack 테이블(`nf_conntrack_max`)이 가득 차면 정상 새 연결도 `nf_conntrack: table full, dropping packet` 오류로 버려집니다.",
+      "contrast": "호스트 방화벽과 Docker/K8s NAT 모두 이 커널 netfilter 엔진을 공유합니다.",
+      "related": [
+        "LNX-01",
+        "LNX-03"
+      ]
+    },
+    "kern_tcp_buf": {
+      "name": "TCP 소켓 버퍼 (Recv-Q / Send-Q)",
+      "kind": "Component",
+      "short": "연결별 순서 조립·흐름 제어",
+      "summary": "TCP 시퀀스 재조립과 ACK 처리를 마친 바이트가 애플리케이션의 `read()` 호출을 기다리며 머무는 커널 버퍼입니다.",
+      "explanation": "수신 버퍼가 꽉 차면 커널은 상대에게 TCP Window Size 0을 광고해 송신을 멈추게 합니다.",
+      "location": "Linux 커널 소켓 계층",
+      "detail": "`ss -nt` 출력의 `Recv-Q`가 계속 높다면 네트워크가 아니라 앱이 데이터를 빨리 못 읽는 병목입니다.",
+      "contrast": "커널 소켓 버퍼에 도착한 데이터는 아직 애플리케이션이 처리 완료한 것이 아닙니다.",
+      "related": [
+        "LNX-01",
+        "LNX-06"
+      ]
+    },
+    "app_proc": {
+      "name": "애플리케이션 프로세스",
+      "kind": "Container",
+      "short": "epoll · read/write 처리",
+      "summary": "Nginx, Java, Go, Python 등 사용자 공간 서버가 커널 소켓에서 HTTP 요청을 읽어 업무 로직을 수행합니다.",
+      "explanation": "`epoll` 이벤트 루프로 수만 개 소켓 중 읽을 데이터가 도착한 소켓만 깨워 처리하며, 응답을 소켓에 `write()`하면 역순으로 커널 스택을 내려가 송신됩니다.",
+      "location": "사용자 공간 (User Space)",
+      "detail": "연결 종료 후 소켓 파일 디스크립터를 닫지 않으면 `CLOSE_WAIT`과 FD 고갈 장애가 발생합니다.",
+      "contrast": "커널과 사용자 공간 사이의 데이터 복사 비용을 줄이기 위해 `sendfile` 같은 Zero-Copy 기법을 사용합니다.",
+      "related": [
+        "LNX-01",
+        "L4-04"
+      ]
+    },
+    "cmd_iplink": {
+      "name": "ip link",
+      "kind": "Component",
+      "short": "L1/L2 NIC 상태·MAC·MTU",
+      "summary": "네트워크 인터페이스의 물리 링크 활성(LOWER_UP), MAC 주소, MTU, RX/TX 드롭 카운터를 조회하고 UP/DOWN 제어합니다.",
+      "explanation": "구식 `ifconfig`의 L1/L2 기능을 대체하며 `ip -s -br link`로 모든 인터페이스의 링크 상태와 패킷 오류를 빠르게 확인합니다.",
+      "location": "Linux iproute2 CLI",
+      "detail": "`ip link add`로 veth, bridge, vlan 같은 가상 인터페이스도 직접 생성합니다.",
+      "contrast": "`ip link`는 L1/L2 장치 계층, `ip addr`은 L3 IP 주소 계층을 담당합니다.",
+      "related": [
+        "LNX-02",
+        "LNX-04"
+      ]
+    },
+    "cmd_ipneigh": {
+      "name": "ip neigh",
+      "kind": "Component",
+      "short": "L2 ARP/NDP 이웃 테이블",
+      "summary": "같은 LAN 이웃의 IP↔MAC 매핑 상태(`REACHABLE`, `STALE`, `FAILED`)를 조회·관리합니다.",
+      "explanation": "구식 `arp -n`을 대체하며 IPv4 ARP와 IPv6 NDP 이웃 캐시를 통합해서 보여 줍니다.",
+      "location": "Linux iproute2 CLI",
+      "detail": "기본 게이트웨이가 `FAILED`로 뜬다면 L2 링크나 VLAN, 게이트웨이 장애입니다.",
+      "contrast": "같은 서브넷의 인접 장비만 나타나며 원격 인터넷 IP는 표시되지 않습니다.",
+      "related": [
+        "LNX-02",
+        "L2-04"
+      ]
+    },
+    "cmd_ipaddr": {
+      "name": "ip addr",
+      "kind": "Component",
+      "short": "L3 IPv4/IPv6 CIDR 관리",
+      "summary": "각 인터페이스에 부여된 IPv4/IPv6 주소와 서브넷 마스크(`/24`)를 조회하고 동적으로 추가·삭제합니다.",
+      "explanation": "`ip -4 -br addr` 명령은 호스트와 컨테이너의 IPv4 대역만 간결하게 확인할 때 실무에서 가장 자주 쓰입니다.",
+      "location": "Linux iproute2 CLI",
+      "detail": "하나의 인터페이스에 보조 IP(Secondary IP) 여러 개를 동시에 붙일 수도 있습니다.",
+      "contrast": "IP 주소가 있어도 `ip link` 상태가 DOWN이면 통신이 불가능합니다.",
+      "related": [
+        "LNX-02",
+        "L3-03"
+      ]
+    },
+    "cmd_iproute": {
+      "name": "ip route",
+      "kind": "Component",
+      "short": "L3 라우팅 테이블·경로 판정",
+      "summary": "호스트의 전체 라우팅 테이블과 기본 게이트웨이를 조회하며, `ip route get <IP>`로 커널의 실제 LPM 결정을 시뮬레이션합니다.",
+      "explanation": "구식 `route -n`을 대체하며, VPN·멀티 NIC·컨테이너 환경에서 패킷이 어느 인터페이스로 나가는지 즉시 확인하는 필수 도구입니다.",
+      "location": "Linux iproute2 CLI",
+      "detail": "정책 기반 라우팅(PBR)이 걸린 환경에서는 `ip rule show`와 함께 조회합니다.",
+      "contrast": "`ip route show`는 전체 표를 보여 주고, `ip route get <IP>`는 최종 LPM 결과 1개만 정확히 알려 줍니다.",
+      "related": [
+        "LNX-02",
+        "L3-04"
+      ]
+    },
+    "tool_ss": {
+      "name": "ss (Socket Statistics)",
+      "kind": "Component",
+      "short": "수신 포트·TCP 상태·큐 관측",
+      "summary": "커널 Netlink로 직접 소켓 정보를 읽어 `netstat`보다 훨씬 빠르게 LISTEN 포트, PID, 상태별 집계, Recv-Q/Send-Q를 조회합니다.",
+      "explanation": "`ss -lntp`(TCP 수신 포트+프로세스), `ss -s`(전체 소켓 요약), `ss -tan state close-wait`(누수 소켓 추적)가 실무 핵심 패턴입니다.",
+      "location": "Linux iproute2 CLI",
+      "detail": "수만 개 연결이 있는 서버에서도 `/proc`을 훑는 netstat과 달리 지연 없이 실행됩니다.",
+      "contrast": "`ss`는 호스트 내부 커널 소켓 상태를 보여 주고, `tcpdump`는 실제 오가는 패킷을 보여 줍니다.",
+      "related": [
+        "LNX-06",
+        "L4-01"
+      ]
+    },
+    "tool_lsof": {
+      "name": "lsof -i (열린 소켓 파일)",
+      "kind": "Component",
+      "short": "프로세스↔포트 매핑 (macOS/Linux)",
+      "summary": "Unix의 '모든 것은 파일' 철학에 따라 특정 포트나 네트워크 소켓을 열고 있는 프로세스·사용자·FD를 역추적합니다.",
+      "explanation": "macOS에는 `ss`가 없으므로 `lsof -nP -iTCP:8080 -sTCP:LISTEN`으로 포트 점유 프로세스를 찾는 표준 도구로 사용합니다.",
+      "location": "Linux / macOS CLI",
+      "detail": "`-nP` 옵션을 붙여야 DNS 역조회와 포트 이름 변환을 생략해 즉시 출력됩니다.",
+      "contrast": "Linux 운영 서버에서는 가벼운 `ss -lntp`를 우선 쓰고, macOS나 프로세스 FD 전체 추적에는 `lsof`를 씁니다.",
+      "related": [
+        "LNX-06",
+        "L4-01"
+      ]
+    },
+    "tool_tcpdump": {
+      "name": "tcpdump (실시간 패킷 캡처)",
+      "kind": "Component",
+      "short": "BPF 필터 · 회선 패킷 확정",
+      "summary": "인터페이스를 통과하는 실제 프레임을 BPF 필터로 걸러 실시간 출력해 송수신 여부를 100% 확정합니다.",
+      "explanation": "`sudo tcpdump -i any -e -nn 'host 203.0.113.10 and port 443'` 한 줄로 SYN 도착 여부, RST 반환 여부, TTL·MAC 변화를 즉시 증명합니다.",
+      "location": "Linux / macOS CLI (libpcap)",
+      "detail": "운영 서버에서 필터 없이 실행하면 디스크와 터미널이 폭주하므로 항상 `host`/`port` 필터와 `-c`(패킷 수 제한)를 습관화합니다.",
+      "contrast": "로그가 남지 않는 L2~L4 차단 장애의 최종 진실(Ground Truth)을 보여 주는 도구입니다.",
+      "related": [
+        "LNX-06",
+        "TRB-03"
+      ]
+    },
+    "tool_pcap": {
+      "name": "PCAP 파일 · Wireshark 분석",
+      "kind": "Outcome",
+      "short": "오프라인 정밀 바이트·흐름 분석",
+      "summary": "`tcpdump -w out.pcap`으로 저장한 원시 패킷 파일을 Wireshark에서 열어 TCP 재전송 그래프, TLS 복호화, Hex 바이트를 분석합니다.",
+      "explanation": "운영 서버에는 GUI가 없으므로 서버에서 `-s 0 -w`로 필요한 순간만 캡처해 로컬로 가져와 Wireshark(또는 본 아틀라스의 Hex 인스펙터 방식)로 정밀 진단합니다.",
+      "location": "오프라인 분석 워크스테이션",
+      "detail": "민감한 세션 쿠키나 비밀번호가 평문 구간에 담길 수 있으므로 pcap 파일 보안 관리와 삭제가 필수입니다.",
+      "contrast": "`tcpdump`는 실시간 빠른 확인에, `pcap + Wireshark`는 복합 재전송·지연 원인 심층 분석에 적합합니다.",
+      "related": [
+        "LNX-06",
+        "TRB-06"
+      ]
+    },
+    "vpc_nacl": {
+      "name": "Subnet NACL (Stateless)",
+      "kind": "Infrastructure",
+      "short": "서브넷 경계 · 번호순 Allow/Deny",
+      "summary": "클라우드 서브넷 경계에서 인바운드와 아웃바운드를 각각 독립적으로 검사하는 무상태(Stateless) 접근 제어 목록입니다.",
+      "explanation": "규칙 번호가 작은 것부터 평가해 첫 일치(First Match)로 즉시 결정하며, 특정 악성 IP 대역을 명시적 `DENY`로 차단할 수 있습니다.",
+      "location": "클라우드 VPC 서브넷 경계",
+      "detail": "무상태이므로 인바운드 443 허용 시 응답용 아웃바운드 임시 포트(1024-65535)도 반드시 함께 열어야 합니다.",
+      "contrast": "Security Group은 Allow만 있고 Stateful이지만, NACL은 Allow+Deny가 모두 있고 Stateless입니다.",
+      "related": [
+        "SEC-05",
+        "SEC-04"
+      ]
+    },
+    "nacl_trap": {
+      "name": "NACL 아웃바운드 임시포트 함정",
+      "kind": "Condition",
+      "short": "응답(1024-65535) 차단 주의",
+      "summary": "인바운드 443은 열었지만 아웃바운드 1024-65535를 막아 요청은 서버에 닿고 응답만 서브넷 출구에서 버려지는 대표 클라우드 장애입니다.",
+      "explanation": "클라이언트가 무작위 임시 포트(예: 52410)로 접속하므로 서버 응답의 목적지 포트는 443이 아니라 52410입니다. NACL 아웃바운드에 443만 열어 두면 응답이 100% 차단됩니다.",
+      "location": "VPC Public/Private NACL Outbound",
+      "detail": "라이브 시뮬레이터 `장애 8 (VPC)`에서 이 패킷이 정확히 `alb → nacl` 출구에서 DROP되는 모습을 볼 수 있습니다.",
+      "contrast": "Stateful인 Security Group에서는 이런 별도 응답 포트 규칙이 전혀 필요 없습니다.",
+      "related": [
+        "SEC-05"
+      ]
+    },
+    "vpc_sg": {
+      "name": "Security Group (Stateful)",
+      "kind": "Infrastructure",
+      "short": "ENI 단위 · 상태 기반 Allow 전용",
+      "summary": "클라우드 VM·ALB·RDS의 네트워크 인터페이스(ENI)에 직접 붙어 허용 규칙만 평가하는 상태 기반 가상 방화벽입니다.",
+      "explanation": "인바운드 443이 허용되면 해당 세션의 응답은 아웃바운드 규칙과 무관하게 자동 통과하며, 여러 SG를 동시에 붙이면 모든 허용 규칙의 합집합이 적용됩니다.",
+      "location": "인스턴스 · ALB · RDS ENI",
+      "detail": "특정 IP를 개별 거부(Deny)하는 규칙은 없으므로 기본적으로 모든 미명시 트래픽이 암묵적 거부됩니다.",
+      "contrast": "IP 주소가 바뀌어도 유지되는 SG ID 참조로 계층 간 최소 권한 격리를 깔끔하게 설계합니다.",
+      "related": [
+        "SEC-05",
+        "SEC-04"
+      ]
+    },
+    "sg_chain": {
+      "name": "SG 체이닝 (ALB→API→RDS)",
+      "kind": "Outcome",
+      "short": "IP 대신 SG ID로 최소 권한 연결",
+      "summary": "오토스케일링으로 서버 IP가 수시로 바뀌어도 'ALB SG 출처만 API 8080 허용, API SG 출처만 RDS 5432 허용'으로 격리하는 모범 패턴입니다.",
+      "explanation": "CIDR 대역 전체를 여는 대신 정확한 역할의 Security Group ID를 소스로 지정해 내부 횡적 이동(Lateral Movement) 공격 면을 최소화합니다.",
+      "location": "VPC 3-Tier 보안 아키텍처",
+      "detail": "라이브 시뮬레이터 `클라우드 VPC` 프리셋의 `Private API 서버` 설정에서 ALB→8080 SG 규칙을 직접 켜고 끌 수 있습니다.",
+      "contrast": "서브넷 전체 CIDR을 허용하는 것보다 역할별 SG ID 참조가 훨씬 세밀하고 안전합니다.",
+      "related": [
+        "SEC-05",
+        "SEC-04"
+      ]
+    },
+    "atk_vol": {
+      "name": "볼륨·증폭 DDoS (L3/L4)",
+      "kind": "Condition",
+      "short": "회선 대역폭 포화 공격",
+      "summary": "DNS·NTP 반사 증폭이나 대량 UDP 패킷으로 대상 서비스의 인터넷 회선 대역폭 자체를 가득 메우는 공격입니다.",
+      "explanation": "공격 트래픽이 데이터센터 회선 용량(예: 10Gbps)을 넘기면 내부 서버 CPU가 여유로워도 정상 고객 패킷이 입구에서 버려집니다.",
+      "location": "인터넷 업링크 경계",
+      "detail": "반드시 원본 회선 앞단의 대용량 글로벌 스크러빙/CDN 망에서 흡수해야 합니다.",
+      "contrast": "원본 서버 내부 iptables로 DROP해도 이미 회선 대역폭은 포화된 상태이므로 막을 수 없습니다.",
+      "related": [
+        "SEC-06"
+      ]
+    },
+    "atk_syn": {
+      "name": "TCP SYN Flood (L4 상태 고갈)",
+      "kind": "Condition",
+      "short": "Half-Open SYN 큐 점유",
+      "summary": "위조 출발 IP로 대량 SYN만 보내고 마지막 ACK를 보내지 않아 서버 커널의 SYN Queue를 가득 채워 정상 접속을 막는 공격입니다.",
+      "explanation": "대역폭이 크지 않아도 서버의 연결 상태 메모리와 백로그 큐를 마비시킬 수 있는 대표적인 프로토콜 악용 공격입니다.",
+      "location": "L4 TCP 수신 큐 (SYN_RECV)",
+      "detail": "`ss -tan state syn-recv | wc -l`이 급증하면 SYN Flood 징후입니다.",
+      "contrast": "볼륨 공격은 회선을 막고, SYN Flood는 커널 TCP 상태 테이블을 고갈시킵니다.",
+      "related": [
+        "SEC-06",
+        "L4-04"
+      ]
+    },
+    "atk_l7": {
+      "name": "L7 HTTP 플러딩 · 웹 취약점",
+      "kind": "Condition",
+      "short": "정상 HTTPS 위장 앱·DB 과부하",
+      "summary": "정상적인 TCP·TLS 연결을 맺은 뒤 무거운 검색 API를 반복 호출하거나 SQLi/XSS 페이로드를 보내 앱과 DB를 마비시키는 공격입니다.",
+      "explanation": "패킷 겉보기에는 정상 443 트래픽과 똑같아 L3/L4 방화벽을 그대로 통과합니다.",
+      "location": "L7 HTTP 애플리케이션 계층",
+      "detail": "무거운 API 엔드포인트에 IP·토큰별 Rate Limit과 캐시를 두어 DB 고갈을 막아야 합니다.",
+      "contrast": "L4 방화벽이 아닌 TLS 종료 지점의 L7 WAF·Rate Limiter에서만 탐지·차단할 수 있습니다.",
+      "related": [
+        "SEC-06",
+        "L7-09"
+      ]
+    },
+    "def_anycast": {
+      "name": "BGP Anycast · DDoS 스크러빙",
+      "kind": "Infrastructure",
+      "short": "전 세계 엣지 분산 흡수",
+      "summary": "동일한 공인 IP 대역을 전 세계 수십~수백 개 엣지 PoP에서 동시 광고해 DDoS 트래픽을 지역별로 분산 흡수·정화합니다.",
+      "explanation": "수 Tbps 규모의 볼륨 공격이 들어와도 원본 서버에 닿기 전에 각 지역 스크러빙 센터에서 정상 트래픽만 골라 전달합니다.",
+      "location": "글로벌 CDN / 클라우드 엣지",
+      "detail": "원본 서버의 진짜 공인 IP가 외부에 노출되지 않도록 방화벽에서 CDN IP 대역만 허용해야 우회 공격을 막습니다.",
+      "contrast": "단일 데이터센터 방화벽으로는 감당할 수 없는 회선 초과 공격의 유일한 해법입니다.",
+      "related": [
+        "SEC-06",
+        "L3-09"
+      ]
+    },
+    "def_syncookie": {
+      "name": "SYN Cookies · SYN Proxy",
+      "kind": "Component",
+      "short": "무상태 SYN 검증 방어",
+      "summary": "SYN 수신 시 즉시 커널 메모리를 할당하지 않고 시퀀스 번호에 암호학적 쿠키를 심어 회신한 뒤, 유효한 ACK가 돌아올 때만 소켓을 생성합니다.",
+      "explanation": "Linux 커널 기본 옵션(`net.ipv4.tcp_syncookies=1`)으로 활성화되어 있으며, 위조 IP SYN Flood가 와도 정상 사용자의 연결 수락을 지켜 줍니다.",
+      "location": "Linux 커널 · 경계 방화벽",
+      "detail": "SYN Queue가 정상일 때는 쓰지 않고 큐가 찰 때 자동으로 동작합니다.",
+      "contrast": "커널 메모리 고갈을 막는 L4 방어이며, 정상 3-Way를 마치는 L7 공격에는 별도 Rate Limit이 필요합니다.",
+      "related": [
+        "SEC-06"
+      ]
+    },
+    "def_waf": {
+      "name": "WAF · Rate Limiting",
+      "kind": "Infrastructure",
+      "short": "L7 패턴 차단·요청 속도 제한",
+      "summary": "TLS 종료 지점에서 HTTP 경로·헤더·본문을 검사해 SQLi/XSS/봇 패턴을 차단하고 초당 요청 수(Rate Limit)를 초과한 클라이언트에 429를 반환합니다.",
+      "explanation": "로그인·주문·검색처럼 비용이 큰 API마다 적절한 버스트·분당 한도를 두어 소수 악성 클라이언트가 전체 DB를 마비시키지 못하게 보호합니다.",
+      "location": "CDN 엣지 · L7 리버스 프록시 / ALB",
+      "detail": "초과 시 표준 `HTTP 429 Too Many Requests`와 `Retry-After` 헤더를 돌려줍니다.",
+      "contrast": "네트워크 포트 차단이 아니라 HTTP 요청 내용과 빈도를 기준으로 차단하는 L7 보안 계층입니다.",
+      "related": [
+        "SEC-06",
+        "L7-09"
+      ]
+    },
+    "diag_dns": {
+      "name": "1단계: DNS 이름 해석 확인",
+      "kind": "Component",
+      "short": "dig · /etc/resolv.conf",
+      "summary": "도메인이 의도한 IP로 정확히 풀리는지(`NOERROR` vs `NXDOMAIN`/`SERVFAIL`) 가장 먼저 확인합니다.",
+      "explanation": "`dig +noall +answer <도메인>`으로 IP가 정상 반환되는지 확인하고, 공용 DNS(`@8.8.8.8`)와 교차 비교해 사내 DNS 문제인지 판별합니다.",
+      "location": "L7 이름 해석 (UDP/TCP 53)",
+      "detail": "도메인 실패 시 IP 직접 접속 테스트로 DNS만의 문제인지 즉시 분리할 수 있습니다.",
+      "contrast": "DNS가 깨졌는데 방화벽이나 앱 로그만 보면 시간을 허비하게 됩니다.",
+      "related": [
+        "TRB-01",
+        "TRB-02"
+      ]
+    },
+    "diag_route": {
+      "name": "2단계: L2/L3 경로·도달성 확인",
+      "kind": "Component",
+      "short": "ip route get · ip neigh · traceroute",
+      "summary": "패킷이 올바른 NIC와 기본 게이트웨이로 나가는지, 중간 어느 홉에서 끊어지거나 TTL이 만료되는지 점검합니다.",
+      "explanation": "`ip route get <IP>`, `ip neigh`, `ping`, `traceroute -n`을 차례로 실행해 L2 ARP 실패와 L3 라우팅 누락을 빠르게 잡아냅니다.",
+      "location": "L2 링크 · L3 라우팅",
+      "detail": "VPN이나 컨테이너 멀티 NIC 환경에서는 예상치 못한 인터페이스로 빠져나가는 경로 실수가 잦습니다.",
+      "contrast": "ping이 막힌 클라우드 서버도 많으므로 ping 실패만으로 단정하지 말고 3단계 TCP 테스트로 이어 가야 합니다.",
+      "related": [
+        "TRB-01",
+        "L3-07"
+      ]
+    },
+    "diag_port": {
+      "name": "3단계: L4 TCP 포트·방화벽 확인",
+      "kind": "Component",
+      "short": "nc -zv · ss -lntp · tcpdump",
+      "summary": "대상 포트의 3-Way Handshake 성공 여부를 시험하고 `timed out`(DROP)과 `refused`(RST)로 방화벽 vs 프로세스 문제를 분리합니다.",
+      "explanation": "클라이언트 `nc -zv -w 3 <IP> <포트>`와 서버 `ss -lntp` 및 `tcpdump`를 교차 확인하면 L4 이하의 정상 여부가 100% 확정됩니다.",
+      "location": "L4 전송 · 방화벽/SG/NACL",
+      "detail": "TCP 3-Way Handshake가 성공했다면 이제 L1~L4 네트워크 인프라는 정상입니다.",
+      "contrast": "refused는 경로 정상+포트 미수신, timed out은 방화벽 DROP·NACL 아웃바운드 누락 의심입니다.",
+      "related": [
+        "TRB-01",
+        "TRB-03"
+      ]
+    },
+    "diag_app": {
+      "name": "4단계: TLS·HTTP·CORS 확인",
+      "kind": "Component",
+      "short": "openssl s_client · curl -v",
+      "summary": "TCP 연결 이후 TLS 인증서/SNI 검증, HTTP 상태코드(401/403/502/503/504), 브라우저 CORS 헤더를 최종 진단합니다.",
+      "explanation": "`openssl s_client -servername`으로 인증서 체인을 검증하고 `curl -v -w`로 TTFB 지연과 응답 헤더를 확인합니다.",
+      "location": "L6 TLS · L7 HTTP",
+      "detail": "curl은 성공하는데 브라우저만 실패한다면 DevTools 콘솔에서 CORS·쿠키 SameSite 정책을 확인합니다.",
+      "contrast": "502/503/504는 프록시 앞단이 아니라 프록시 뒤쪽 업스트림 백엔드 문제입니다.",
+      "related": [
+        "TRB-01",
+        "TRB-04",
+        "TRB-05"
+      ]
     }
   }
 }

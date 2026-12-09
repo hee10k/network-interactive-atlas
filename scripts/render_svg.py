@@ -311,9 +311,10 @@ def render_topology(view: dict[str, Any]) -> str:
 
 def render_packet(view: dict[str, Any]) -> str:
     layers = view["layers"]
-    total_w = 960
+    max_fields = max((len(layer["fields"]) for layer in layers), default=1)
+    total_w = max(960, max_fields * 162 + 72)
     pad_x = 24
-    layer_h = 104
+    layer_h = 106
     gap_y = 14
     total_h = 34 + len(layers) * (layer_h + gap_y) + 20
     out: list[str] = [
@@ -338,7 +339,9 @@ def render_packet(view: dict[str, Any]) -> str:
         fgap = 8
         fw = (inner_w - fgap * (len(fields) - 1)) / max(1, len(fields))
         fy = cur_y + 34
-        fh = 58
+        fh = 60
+        name_max = max(10, int((fw - 44) / 7.2))
+        sample_max = max(12, int((fw - 18) / 6.7))
         for fi, field in enumerate(fields):
             fx = inner_x + fi * (fw + fgap)
             fid = f'{li}:{field["id"]}'
@@ -347,10 +350,10 @@ def render_packet(view: dict[str, Any]) -> str:
                 f'<g data-field="{_esc(fid)}" tabindex="0" role="button" aria-label="{_esc(aria)}">'
                 f'<rect x="{fx:.1f}" y="{fy}" width="{fw:.1f}" height="{fh}" rx="6" '
                 f'fill="#ffffff" stroke="{title_col}" stroke-width="1.3"/>'
-                f'<text x="{fx + 9:.1f}" y="{fy + 20}" font-size="12" font-weight="700" fill="#14283c">{_esc(_trim(field["name"], 18))}</text>'
-                f'<text x="{fx + fw - 8:.1f}" y="{fy + 19}" font-size="10" font-weight="700" text-anchor="end" fill="{title_col}">{_esc(field["size"])}</text>'
-                f'<text x="{fx + 9:.1f}" y="{fy + 42}" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#475569">'
-                f'{_esc(_trim(field["sample"], 22))}</text></g>'
+                f'<text x="{fx + 9:.1f}" y="{fy + 21}" font-size="11.5" font-weight="700" fill="#14283c">{_esc(_trim(field["name"], name_max))}</text>'
+                f'<text x="{fx + fw - 8:.1f}" y="{fy + 20}" font-size="10" font-weight="700" text-anchor="end" fill="{title_col}">{_esc(field["size"])}</text>'
+                f'<text x="{fx + 9:.1f}" y="{fy + 44}" font-size="10.5" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#475569">'
+                f'{_esc(_trim(field["sample"], sample_max))}</text></g>'
             )
         cur_y += layer_h + gap_y
 

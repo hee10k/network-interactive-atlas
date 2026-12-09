@@ -1,0 +1,640 @@
+[
+  {
+    "id": "L3-01",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "패킷 구조",
+    "title": "IPv4 패킷 헤더 구조와 TTL·MTU·프로토콜 번호",
+    "summary": "라우터가 전 세계 경로를 찾을 때 읽는 20바이트 IPv4 헤더의 핵심 필드(Version/IHL, Total Length, DF/단편화, TTL, Protocol, Checksum, Src/Dst IP)를 해부합니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC791",
+    "docsKeyword": "RFC 791 IPv4 Header / TTL / DF bit / PMTU Discovery",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L3",
+        "title": "IPv4 헤더 (기본 20 Bytes · Big-Endian)",
+        "tone": "amber",
+        "fields": [
+          {
+            "id": "v_ihl",
+            "name": "Ver / IHL",
+            "size": "1B",
+            "sample": "0x45 (IPv4 · 20B)",
+            "ko": "상위 4비트는 IPv4(4), 하위 4비트는 4바이트 단위 헤더 길이(5=20B)입니다."
+          },
+          {
+            "id": "tot_len",
+            "name": "Total Length",
+            "size": "2B",
+            "sample": "147 bytes",
+            "ko": "IPv4 헤더와 L4/L7 페이로드를 합친 L3 전체 길이(최대 65,535B)입니다."
+          },
+          {
+            "id": "df_frag",
+            "name": "Flags(DF) / Frag",
+            "size": "2B",
+            "sample": "0x4000 (DF=1)",
+            "ko": "DF(Don't Fragment)가 켜져 있을 때 경로 MTU보다 큰 패킷은 분할 대신 ICMP Fragmentation Needed를 반환해 최적 MTU를 찾습니다."
+          },
+          {
+            "id": "ttl",
+            "name": "TTL",
+            "size": "1B",
+            "sample": "64 → 63",
+            "ko": "L3 라우터를 통과할 때마다 1씩 줄어드는 생존 홉 카운터입니다. 0이 되면 폐기되고 ICMP Time Exceeded를 돌려줍니다."
+          },
+          {
+            "id": "proto",
+            "name": "Protocol",
+            "size": "1B",
+            "sample": "6 (TCP)",
+            "ko": "상위 프로토콜 번호입니다. 1=ICMP, 6=TCP, 17=UDP입니다."
+          },
+          {
+            "id": "csum",
+            "name": "Header Checksum",
+            "size": "2B",
+            "sample": "0x930b",
+            "ko": "20바이트 IPv4 헤더 전용 RFC 791 체크섬입니다. 라우터가 TTL을 1 줄일 때마다 반드시 다시 계산합니다."
+          },
+          {
+            "id": "src_ip",
+            "name": "Src IP",
+            "size": "4B",
+            "sample": "198.51.100.25",
+            "ko": "32비트 출발지 IPv4 주소입니다. 사설망 출구 NAT에서 공인 IP로 바뀝니다."
+          },
+          {
+            "id": "dst_ip",
+            "name": "Dst IP",
+            "size": "4B",
+            "sample": "203.0.113.10",
+            "ko": "32비트 목적지 IPv4 주소입니다. 모든 중간 라우터가 경로를 찾는 기준입니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "IPv4 헤더 20바이트는 패킷이 여러 ISP와 라우터를 넘어 최종 서버에 도달하기 위한 모든 배달 정보를 담고 있습니다.\n\n#### 동작과 관계\n라우터는 IPv4 패킷을 받으면 Header Checksum을 검증하고 TTL을 1 줄인 뒤, Dst IP로 라우팅 테이블을 조회합니다. TTL과 주소(NAT 시)가 바뀌면 Header Checksum을 새로 계산해 내보냅니다. 현대 OS는 대부분 DF(Don't Fragment) 비트를 켜고 Path MTU Discovery로 경로상 최소 MTU에 맞춰 TCP 세그먼트 크기(MSS)를 조절합니다.\n\n#### 핵심 구분\nIPv4 체크섬은 오직 20바이트 IP 헤더만 검사하며 상위 페이로드는 보호하지 않습니다. 데이터 본문의 무결성은 L4 TCP 체크섬과 L6 TLS AEAD 인증 태그가 담당합니다.",
+    "conceptCheck": {
+      "q": "패킷이 L3 라우터 1대를 정상 통과할 때 IPv4 헤더에서 항상 바뀌는 두 필드는 무엇인가요?",
+      "c": [
+        "Version과 Protocol 번호",
+        "TTL(1 감소)과 Header Checksum(변경된 TTL 반영 재계산)",
+        "Dst IP와 Total Length"
+      ],
+      "a": 1,
+      "why": "L3 라우터는 포워딩마다 TTL을 1 줄이고, 그 결과 IPv4 헤더 내용이 달라지므로 Header Checksum도 매 홉 재계산합니다."
+    },
+    "related": [
+      "L3-04",
+      "L3-06",
+      "L3-07"
+    ]
+  },
+  {
+    "id": "L3-02",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "주소 분류",
+    "title": "사설 IP(RFC 1918), 공인 IP, 루프백, 링크로컬 구분",
+    "summary": "인터넷에서 유일하게 라우팅되는 공인 IP와, 내부망에서 자유롭게 재사용하는 RFC 1918 사설 IP·루프백·링크로컬 대역의 용도와 경계를 정리합니다.",
+    "typ": "graph",
+    "refs": "RFC1918 RFC791",
+    "docsKeyword": "RFC 1918 Private IP / 127.0.0.1 Loopback / 169.254 Link-Local / CGNAT",
+    "groups": [
+      {
+        "id": "g-pub",
+        "label": "전 세계 유일 (인터넷 라우팅 가능)",
+        "nodes": [
+          "ip_public"
+        ],
+        "tone": "green"
+      },
+      {
+        "id": "g-priv",
+        "label": "내부망 전용 (인터넷 라우팅 불가 · RFC 1918)",
+        "nodes": [
+          "ip_private_10",
+          "ip_private_172",
+          "ip_private_192"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-spec",
+        "label": "호스트·링크 특수 대역",
+        "nodes": [
+          "ip_loopback",
+          "ip_linklocal"
+        ],
+        "tone": "amber"
+      }
+    ],
+    "nodes": [
+      "ip_public",
+      "ip_private_10",
+      "ip_private_172",
+      "ip_private_192",
+      "ip_loopback",
+      "ip_linklocal"
+    ],
+    "edges": [
+      [
+        "ip_private_192",
+        "ip_public",
+        "홈 NAT 라우터로 SNAT 변환"
+      ],
+      [
+        "ip_private_10",
+        "ip_public",
+        "VPC IGW / NAT GW 경계 변환"
+      ],
+      [
+        "ip_private_172",
+        "ip_public",
+        "컨테이너/사내망 출구 NAT"
+      ],
+      [
+        "ip_loopback",
+        "ip_private_192",
+        "외부 NIC로 절대 나가지 않음"
+      ],
+      [
+        "ip_linklocal",
+        "ip_private_10",
+        "DHCP 실패 또는 클라우드 메타데이터(169.254.169.254)"
+      ]
+    ],
+    "chapter": "IPv4 주소 약 43억 개는 전 세계 모든 기기에 하나씩 주기에는 부족합니다. 그래서 인터넷은 공인 IP와 내부 사설 IP를 엄격히 분리해 운영합니다.\n\n#### 동작과 관계\nRFC 1918 사설 대역(`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`)은 집·회사·클라우드 VPC·쿠버네티스 내부에서 누구나 중복 사용할 수 있으며, 인터넷으로 나갈 때 경계 NAT 장비가 공인 IP로 변환합니다. `127.0.0.0/8`(루프백)은 자기 자신 호스트 내부 프로세스 간 통신 전용이고, `169.254.0.0/16`(링크로컬)은 DHCP 실패 시 자동 할당되거나 클라우드 인스턴스 메타데이터 서비스(`169.254.169.254`)에 쓰입니다.\n\n#### 핵심 구분\n실무 장애에서 앱 서버가 `127.0.0.1:8080`에만 바인딩(LISTEN)되어 있으면 같은 서버 내부 curl은 되지만 외부 프록시나 로드밸런서에서는 Connection refused로 실패합니다. 외부 수신이 필요하면 `0.0.0.0` 또는 내부 NIC IP에 바인딩해야 합니다.",
+    "conceptCheck": {
+      "q": "컨테이너 안의 웹 서버를 127.0.0.1:8080으로 띄웠더니 컨테이너 내부 curl은 성공하지만, 외부 로드밸런서에서 접속하면 Connection refused가 발생합니다. 원인은 무엇인가요?",
+      "c": [
+        "127.0.0.1은 루프백 인터페이스 전용이어서 외부 NIC로 들어오는 패킷을 수신하지 않기 때문입니다.",
+        "127.0.0.1은 IPv6 전용 주소이기 때문입니다.",
+        "DNS 서버가 127.0.0.1을 차단했기 때문입니다."
+      ],
+      "a": 0,
+      "why": "127.0.0.1(lo)은 자기 자신 내부 통신 전용이므로, 외부 네트워크 인터페이스(eth0)로 들어오는 트래픽을 받으려면 0.0.0.0 또는 해당 NIC IP에 바인딩해야 합니다."
+    },
+    "related": [
+      "L3-03",
+      "L3-06",
+      "SEC-04"
+    ]
+  },
+  {
+    "id": "L3-03",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "주소 계산",
+    "title": "CIDR 서브넷 마스크 계산과 네트워크·호스트 범위",
+    "summary": "IP 주소와 `/24` 같은 CIDR 접두사를 비트 AND 연산해 네트워크 주소, 브로드캐스트 주소, 사용 가능 호스트 수를 구하는 원리입니다.",
+    "typ": "graph",
+    "refs": "RFC791 RFC1918",
+    "docsKeyword": "CIDR notation / Subnet mask / Network & Broadcast address",
+    "groups": [
+      {
+        "id": "g-in",
+        "label": "CIDR 표기 구성 (예: 10.20.1.0/24)",
+        "nodes": [
+          "cidr_prefix",
+          "cidr_hostbits"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-out",
+        "label": "서브넷 경계 3요소",
+        "nodes": [
+          "net_addr",
+          "usable_hosts",
+          "bcast_addr"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "cidr_prefix",
+      "cidr_hostbits",
+      "net_addr",
+      "usable_hosts",
+      "bcast_addr"
+    ],
+    "edges": [
+      [
+        "cidr_prefix",
+        "net_addr",
+        "상위 N비트 고정 → 네트워크 ID"
+      ],
+      [
+        "cidr_hostbits",
+        "usable_hosts",
+        "2^(32-N) - 2개 호스트 할당"
+      ],
+      [
+        "cidr_hostbits",
+        "bcast_addr",
+        "하위 비트가 모두 1 → 브로드캐스트"
+      ]
+    ],
+    "chapter": "서브넷 마스크(CIDR)는 '목적지 IP가 나와 같은 LAN에 있는지, 아니면 게이트웨이 라우터로 넘겨야 하는지'를 판단하는 기준선입니다.\n\n#### 동작과 관계\nIPv4 32비트 중 앞쪽 N비트를 네트워크 ID(접두사), 뒤쪽 `32 - N`비트를 호스트 ID로 나눕니다. 예를 들어 `/24`(마스크 `255.255.255.0`)는 호스트가 8비트이므로 전체 주소가 256개(`2^8`)이고, 첫 주소(`.0`, 네트워크 주소)와 마지막 주소(`.255`, 브로드캐스트 주소)를 제외한 254개를 일반 호스트에 할당합니다. `/26`은 호스트 6비트(64개 중 62개), `/16`은 65,534개, `/32`는 단일 호스트 경로를 뜻합니다.\n\n#### 핵심 구분\nAWS 같은 클라우드 VPC 서브넷에서는 네트워크(.0)·브로드캐스트(.255) 외에 VPC 라우터(.1), DNS(.2), 예약(.3)까지 총 5개를 예약하므로 `/24` 서브넷의 실제 할당 가능 IP는 251개입니다.",
+    "related": [
+      "L3-02",
+      "L3-04",
+      "SEC-04"
+    ]
+  },
+  {
+    "id": "L3-04",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "동작 흐름",
+    "title": "라우터의 라우팅 테이블과 최장 접두사 일치(LPM)",
+    "summary": "목적지 IP가 여러 경로에 동시에 해당될 때 라우터가 가장 구체적인 접두사(Longest Prefix Match)를 선택해 다음 홉을 결정하는 과정입니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC791 LINUX_NET",
+    "docsKeyword": "Routing table / Longest Prefix Match (LPM) / Default gateway 0.0.0.0/0",
+    "participants": [
+      "수신 패킷 (Dst 203.0.113.10)",
+      "L3 라우팅 엔진",
+      "경로 테이블 (/24 · /16 · /0)",
+      "출력 인터페이스 (eth1)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "IPv4 Dst IP(203.0.113.10) 추출"
+      ],
+      [
+        1,
+        2,
+        "모든 엔트리와 비트 마스크 AND 대조"
+      ],
+      [
+        2,
+        1,
+        "후보 일치: 0.0.0.0/0 (0bit) & 203.0.113.0/24 (24bit)"
+      ],
+      [
+        1,
+        1,
+        "최장 접두사 일치(LPM) 선택: /24 승리"
+      ],
+      [
+        1,
+        3,
+        "TTL -1, 체크섬 재계산 후 eth1로 포워딩"
+      ]
+    ],
+    "stateRows": [
+      "라우터가 L2 헤더를 제거하고 IPv4 목적지 주소 203.0.113.10을 확인",
+      "라우팅 테이블의 모든 CIDR 대역과 비트 단위 일치 여부를 검사",
+      "기본 경로(0.0.0.0/0)와 구체 경로(203.0.113.0/24) 두 개가 모두 매칭됨",
+      "접두사 길이가 더 긴 /24(24비트 일치) 경로를 우선 선택(LPM 규칙)",
+      "TTL을 1 감소시키고 다음 홉 MAC으로 새 L2 헤더를 씌워 eth1로 송출"
+    ],
+    "chapter": "라우터는 라우팅 테이블에 적힌 순서대로 위에서부터 고르는 것이 아니라, 가장 좁고 구체적으로 일치하는 경로(LPM)를 고릅니다.\n\n#### 동작과 관계\n`0.0.0.0/0`(기본 경로, Default Route)은 모든 IP와 0비트 일치하므로 다른 구체적인 경로가 하나도 없을 때 최후의 수단으로 선택됩니다. 만약 `203.0.113.0/24`와 `203.0.113.10/32`가 함께 있다면 32비트가 모두 일치하는 `/32` 호스트 경로가 최우선으로 이깁니다.\n\n#### 핵심 구분\n방화벽 ACL(NACL, iptables)은 규칙 번호 순서(First Match)로 평가되지만, L3 라우팅 테이블은 순서와 무관하게 접두사 길이(Longest Prefix Match)가 가장 긴 항목이 이깁니다.",
+    "related": [
+      "L3-03",
+      "L3-05",
+      "LNX-02"
+    ]
+  },
+  {
+    "id": "L3-05",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "동작 흐름",
+    "title": "홉마다 바뀌는 L2 MAC vs 끝까지 유지되는 L3 IP",
+    "summary": "패킷이 스위치와 라우터 2대를 지날 때 이더넷 MAC 주소는 링크마다 새로 갈아 끼워지지만 목적지 IP는 종단까지 유지되는 핵심 원리입니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC791 RFC826",
+    "docsKeyword": "Hop-by-hop L2 MAC vs End-to-end L3 IP / Router forwarding",
+    "participants": [
+      "PC (:01:10)",
+      "L2 스위치",
+      "NAT 라우터 (:01:01 / :02:25)",
+      "인터넷 라우터 (:02:01 / :03:01)",
+      "경계 방화벽 (:03:10)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "L2 :01:10→:01:01 | L3 192.168.1.10→203.0.113.10 (TTL 64)"
+      ],
+      [
+        1,
+        2,
+        "스위치 통과: L2 MAC·L3 IP·TTL 변경 없음"
+      ],
+      [
+        2,
+        3,
+        "L2 :02:25→:02:01(교체!) | L3 198.51.100.25(SNAT)→203.0.113.10 (TTL 63)"
+      ],
+      [
+        3,
+        4,
+        "L2 :03:01→:03:10(교체!) | L3 198.51.100.25→203.0.113.10 (TTL 62)"
+      ]
+    ],
+    "stateRows": [
+      "PC가 첫 홉(게이트웨이 MAC :01:01)을 L2에, 최종 IP(203.0.113.10)를 L3에 기록",
+      "L2 스위치는 프레임 내용을 전혀 고치지 않고 Port 24로 투명 전달",
+      "NAT 라우터 통과: L2 MAC 전면 교체 + SNAT 적용 + TTL 64→63 감소",
+      "인터넷 라우터 통과: L2 MAC 또다시 전면 교체 + L3 IP 유지 + TTL 63→62 감소"
+    ],
+    "chapter": "네트워크 입문자가 가장 자주 헷갈리는 질문이 '왜 IP와 MAC 두 가지 주소가 모두 필요한가'입니다.\n\n#### 동작과 관계\nL3 IP 주소는 최종 수신인 주소(서울→부산 택배 송장)이고, L2 MAC 주소는 지금 당장 짐을 건네줄 바로 다음 물류 허브(택배 기사 구간 운송장)입니다. 패킷이 라우터를 지날 때마다 이전 링크의 L2 프레임은 버려지고, 다음 링크의 출발/도착 MAC으로 새 L2 헤더가 씌워집니다.\n\n#### 핵심 구분\n라이브 패킷 시뮬레이터에서 `#36 HTTP pc→sw`, `#37 sw→nat`, `#38 nat→inet`, `#39 inet→fw` 홉을 순서대로 넘겨 보면 `sw`에서는 DIFF가 0개이지만, `nat`과 `inet`을 지날 때마다 `Src MAC`, `Dst MAC`, `TTL`, `Header Checksum`에 정확히 DIFF 배지가 뜨는 것을 바이트 단위로 확인할 수 있습니다.",
+    "conceptCheck": {
+      "q": "패킷이 L2 스위치를 지나고 이어서 L3 라우터를 지날 때 MAC 주소와 TTL의 변화로 옳은 것은 무엇인가요?",
+      "c": [
+        "L2 스위치와 L3 라우터 모두 MAC을 교체하고 TTL을 1 줄입니다.",
+        "L2 스위치는 MAC과 TTL을 바꾸지 않고, L3 라우터는 다음 홉 MAC으로 교체하며 TTL을 1 줄입니다.",
+        "L3 라우터는 MAC은 유지하고 Dst IP만 매 홉 바꿉니다."
+      ],
+      "a": 1,
+      "why": "L2 스위치는 프레임을 투명하게 포워딩하고, L3 라우터는 새 링크용 L2 헤더를 다시 작성하며 TTL을 1 감소시킵니다."
+    },
+    "related": [
+      "L3-04",
+      "L3-06",
+      "L0-04"
+    ]
+  },
+  {
+    "id": "L3-06",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "동작 흐름",
+    "title": "NAT와 NAPT(PAT): 사설 IP의 인터넷 통신 원리",
+    "summary": "사설 LAN의 여러 PC가 단 하나의 공인 IP(198.51.100.25)를 고유 포트 번호 매핑(NAPT)으로 공유해 인터넷과 통신하는 왕복 변환 과정입니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC1918 LINUX_NET",
+    "docsKeyword": "NAT / NAPT / PAT / SNAT vs DNAT / conntrack",
+    "participants": [
+      "PC #1 (192.168.1.10)",
+      "PC #2 (192.168.1.11)",
+      "L3 NAT 라우터 (198.51.100.25)",
+      "웹 서버 (203.0.113.10:443)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        2,
+        "출발 192.168.1.10:51432 → 203.0.113.10:443"
+      ],
+      [
+        2,
+        3,
+        "SNAT/NAPT: 198.51.100.25:42000 → :443 (테이블 기록)"
+      ],
+      [
+        1,
+        2,
+        "PC #2 출발 192.168.1.11:51432 → :443 (같은 포트!)"
+      ],
+      [
+        2,
+        3,
+        "NAPT 충돌 회피: 198.51.100.25:42001 → :443"
+      ],
+      [
+        3,
+        2,
+        "응답 203.0.113.10:443 → 198.51.100.25:42000"
+      ],
+      [
+        2,
+        0,
+        "NAT 테이블 조회 → 192.168.1.10:51432 역변환 전달"
+      ]
+    ],
+    "stateRows": [
+      "PC #1이 임시 포트 51432로 웹 서버 443에 요청 송신",
+      "NAT 라우터가 공인 IP + 외부 포트 42000으로 변환해 세션 테이블에 저장",
+      "PC #2도 우연히 같은 로컬 포트 51432로 접속 요청",
+      "NAT 라우터가 외부 포트를 42001로 다르게 배정해 두 세션을 구분",
+      "웹 서버가 198.51.100.25:42000으로 응답 회신",
+      "NAT 테이블에서 42000이 PC #1임을 찾아 목적지를 192.168.1.10:51432로 복원"
+    ],
+    "chapter": "집이나 회사의 기기 수십 대가 공인 IP 1개만으로 동시에 인터넷을 쓸 수 있는 비결은 IP와 포트를 함께 변환하는 NAPT(PAT)입니다.\n\n#### 동작과 관계\nPC #1과 PC #2가 우연히 같은 출발 포트(51432)를 쓰더라도, L3 NAT 라우터는 외부 WAN 포트를 각각 `42000`과 `42001`로 고유하게 할당하고 상태 테이블(conntrack)에 기록합니다. 응답이 `198.51.100.25:42000`으로 돌아오면 테이블을 보고 정확히 PC #1로 돌려줍니다.\n\n#### 핵심 구분\n내부 클라이언트가 외부로 나갈 때 출발지 주소를 바꾸는 것이 **SNAT**(홈 공유기, 클라우드 NAT GW)이고, 외부 요청이 공인 VIP로 들어올 때 내부 서버로 목적지 주소를 바꾸는 것이 **DNAT**(방화벽 포트 포워딩, 쿠버네티스 Service ClusterIP)입니다.",
+    "related": [
+      "L3-02",
+      "L3-05",
+      "LNX-03"
+    ]
+  },
+  {
+    "id": "L3-07",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "동작 흐름",
+    "title": "ICMP 동작 원리: ping과 traceroute(TTL=1 초과)",
+    "summary": "L3 진단 프로토콜 ICMP를 이용해 도달성을 확인하는 ping과, TTL을 1, 2, 3으로 1씩 늘려 중간 라우터를 모두 밝혀내는 traceroute의 원리입니다.",
+    "typ": "sequence",
+    "simPreset": "ttl-exceeded",
+    "refs": "RFC791 LINUX_NET",
+    "docsKeyword": "ICMP Type 8/0/11/3 / ping / traceroute / TTL exceeded",
+    "participants": [
+      "클라이언트 PC",
+      "L3 NAT 라우터 (192.168.1.1)",
+      "인터넷 라우터 (198.51.100.1)",
+      "목적지 (203.0.113.10)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "traceroute 프로브 #1 (TTL=1)"
+      ],
+      [
+        1,
+        0,
+        "TTL 1→0 폐기 · ICMP Type 11 (Time Exceeded)"
+      ],
+      [
+        0,
+        2,
+        "traceroute 프로브 #2 (TTL=2)"
+      ],
+      [
+        2,
+        0,
+        "TTL 2→1→0 폐기 · ICMP Type 11 (Time Exceeded)"
+      ],
+      [
+        0,
+        3,
+        "ping (ICMP Type 8 Echo Request · TTL=64)"
+      ],
+      [
+        3,
+        0,
+        "ICMP Type 0 (Echo Reply · 왕복 RTT 측정)"
+      ]
+    ],
+    "stateRows": [
+      "traceroute가 의도적으로 TTL=1 패킷을 발사해 1번째 홉을 탐색",
+      "1번째 라우터(192.168.1.1)가 TTL 만료로 폐기하며 자기 IP를 담은 ICMP Type 11 반환",
+      "TTL=2로 늘려 2번째 홉 탐색",
+      "2번째 라우터(198.51.100.1)가 ICMP Type 11을 반환해 두 번째 경유지 확인",
+      "ping이 목적지로 ICMP Echo Request(Type 8) 전송",
+      "목적지가 ICMP Echo Reply(Type 0)를 돌려주며 손실률과 RTT 측정 완료"
+    ],
+    "chapter": "ICMP(IP Protocol 1)는 데이터를 나르는 프로토콜이 아니라 네트워크 경로의 오류와 도달 상태를 보고하는 L3 제어·진단 프로토콜입니다.\n\n#### 동작과 관계\n`ping`은 Echo Request(Type 8)와 Echo Reply(Type 0)로 왕복 시간과 손실률을 잽니다. `traceroute`는 IPv4 TTL의 '0이 되면 ICMP Type 11(Time Exceeded)을 돌려보낸다'는 성질을 영리하게 활용해, TTL을 1, 2, 3… 순서대로 늘려 보내며 경로상 모든 라우터 IP와 홉별 지연을 찾아냅니다.\n\n#### 핵심 구분\n중간 라우터가 보안상 ICMP 응답을 막아 `* * *`가 떠도 최종 목적지가 정상 응답하면 통신 장애가 아닙니다. 또한 라이브 시뮬레이터의 `장애 3(TTL=1)`에서 실제 ICMP Type 11 바이트를 확인할 수 있습니다.",
+    "related": [
+      "L3-01",
+      "L3-04",
+      "TRB-01"
+    ]
+  },
+  {
+    "id": "L3-08",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "차세대 프로토콜",
+    "title": "IPv6 주소 체계, SLAAC/NDP와 듀얼스택 공존",
+    "summary": "128비트 IPv6의 주소 표기, 고정 40바이트 단순 헤더, ARP를 대체하는 NDP(ICMPv6), 그리고 IPv4와 함께 쓰는 듀얼스택 전략을 비교합니다.",
+    "typ": "graph",
+    "refs": "RFC791 LINUX_NET",
+    "docsKeyword": "IPv6 128-bit / NDP vs ARP / SLAAC / Dual-Stack / AAAA record",
+    "groups": [
+      {
+        "id": "g-v4",
+        "label": "IPv4 (32비트 · 고갈)",
+        "nodes": [
+          "v4_stack",
+          "v4_arp_nat"
+        ],
+        "tone": "amber"
+      },
+      {
+        "id": "g-v6",
+        "label": "IPv6 (128비트 · 현대 표준)",
+        "nodes": [
+          "v6_stack",
+          "v6_ndp_slaac"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-co",
+        "label": "전환·공존 전략",
+        "nodes": [
+          "dual_stack"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "v4_stack",
+      "v4_arp_nat",
+      "v6_stack",
+      "v6_ndp_slaac",
+      "dual_stack"
+    ],
+    "edges": [
+      [
+        "v4_stack",
+        "v4_arp_nat",
+        "브로드캐스트 ARP + NAT 필수"
+      ],
+      [
+        "v6_stack",
+        "v6_ndp_slaac",
+        "멀티캐스트 NDP + SLAAC 자동 설정"
+      ],
+      [
+        "v4_stack",
+        "dual_stack",
+        "DNS A 레코드 병행"
+      ],
+      [
+        "v6_stack",
+        "dual_stack",
+        "DNS AAAA 레코드 (Happy Eyeballs 우선)"
+      ]
+    ],
+    "chapter": "IPv6는 주소 길이를 32비트에서 128비트로 확장해 주소 고갈을 근본적으로 해결하고, 라우터 처리 부담을 줄이기 위해 헤더 구조를 단순화했습니다.\n\n#### 동작과 관계\nIPv6는 40바이트 고정 헤더를 쓰며 헤더 체크섬과 중간 라우터 단편화를 없애고 Hop Limit(IPv4의 TTL에 해당)만 유지합니다. 브로드캐스트 개념 자체를 제거하고 멀티캐스트 기반 NDP(ICMPv6)로 이웃 MAC을 찾으며, 라우터 광고(RA)를 받아 DHCP 없이도 주소를 자동 구성(SLAAC)합니다. 실무에서는 IPv4와 IPv6를 동시에 켜는 듀얼스택(Dual-Stack)을 쓰며 브라우저는 Happy Eyeballs 알고리즘으로 AAAA(IPv6)와 A(IPv4) 중 빨리 연결되는 쪽을 자동 선택합니다.\n\n#### 핵심 구분\nIPv6에서도 방화벽과 보안 격리는 여전히 필수입니다. NAT가 없다고 보안이 사라지는 것이 아니라 상태 기반 방화벽 정책으로 인바운드를 차단하는 것이 정석입니다.",
+    "conceptCheck": {
+      "q": "IPv6 네트워크에서 IPv4의 브로드캐스트 ARP 역할을 대신해 이웃 노드의 MAC 주소를 찾고 라우터 정보를 수신하는 프로토콜은 무엇인가요?",
+      "c": [
+        "NDP (Neighbor Discovery Protocol · ICMPv6 기반 멀티캐스트)",
+        "SNAT (Source Network Address Translation)",
+        "FTP (File Transfer Protocol)"
+      ],
+      "a": 0,
+      "why": "IPv6는 브로드캐스트를 없애고 ICMPv6 기반 멀티캐스트 프로토콜인 NDP로 이웃 MAC 해석과 라우터 자동 발견(SLAAC)을 처리합니다."
+    },
+    "related": [
+      "L3-01",
+      "L3-02",
+      "L7-02"
+    ]
+  },
+  {
+    "id": "L3-09",
+    "part": "3. L3 · IP 주소, 서브넷(CIDR), 라우팅, NAT, ICMP",
+    "scope": "인터넷 라우팅",
+    "title": "AS(자율 시스템)와 동적 라우팅(OSPF vs BGP) 개요",
+    "summary": "하나의 조직 내부 경로를 최단 거리로 계산하는 IGP(OSPF)와, 전 세계 통신사·클라우드(AS) 사이에서 정책 기반으로 경로를 교환하는 EGP(BGP)의 역할 차이입니다.",
+    "typ": "topology",
+    "refs": "RFC791",
+    "docsKeyword": "Autonomous System (AS) / OSPF (IGP) vs BGP (EGP) / Anycast",
+    "nodes": [],
+    "layout": [
+      [
+        "기업/클라우드 내부망 · AS 65001 (IGP: OSPF)",
+        [
+          "내부 코어 라우터 (Link-State 최단 경로)",
+          "링크 비용(대역폭) 기반 빠른 수렴"
+        ],
+        "client"
+      ],
+      [
+        "인터넷 경계 라우터 (eBGP 피어링)",
+        [
+          "AS 경로(AS_PATH) 및 프리픽스(/24 이상) 광고",
+          "정책 기반 경로 선택 (비용·제휴·트래픽 공학)"
+        ],
+        "edge"
+      ],
+      [
+        "상위 ISP / IXP · AS 4766 · AS 13335",
+        [
+          "전 세계 약 100만 개 글로벌 BGP 경로 테이블",
+          "Anycast: 동일 IP 대역을 여러 리전에서 동시 광고"
+        ],
+        "transit"
+      ],
+      [
+        "목적지 서비스망 · AS 65002 (203.0.113.0/24)",
+        [
+          "공인 대역 203.0.113.0/24 BGP 광고",
+          "다중 ISP 이중화(Multi-homing)로 회선 장애 우회"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "대규모 인터넷 장애 중 상당수는 잘못된 BGP 경로 광고(Route Leak/Hijack)에서 발생합니다. CDN과 1.1.1.1/8.8.8.8 같은 공용 DNS는 BGP Anycast로 가장 가까운 거점에 트래픽을 유도합니다.",
+    "chapter": "전 세계 수십만 개의 네트워크가 수동 정적 경로 없이 서로 연결되는 이유는 AS(자율 시스템) 단위 동적 라우팅 덕분입니다.\n\n#### 동작과 관계\n하나의 회사나 데이터센터(단일 AS) 내부에서는 OSPF 같은 IGP가 링크 상태와 대역폭 비용을 계산해 최단 경로를 빠르게 찾습니다. 반면 서로 다른 통신사·클라우드(서로 다른 AS) 간에는 BGP(Border Gateway Protocol, TCP 179)가 '어느 AS들을 거쳐야 203.0.113.0/24에 닿는지'를 정책(AS_PATH, Local Preference 등) 기반으로 교환합니다.\n\n#### 핵심 구분\nOSPF는 속도와 최단 비용 중심의 **내부(Intra-AS)** 라우팅이고, BGP는 신뢰·계약·정책 중심의 **외부(Inter-AS)** 인터넷 라우팅입니다.",
+    "conceptCheck": {
+      "q": "클라우드 리전과 여러 통신사(서로 다른 AS) 사이에서 공인 IP 대역(예: 203.0.113.0/24)의 도달 경로를 교환하는 인터넷 표준 라우팅 프로토콜은 무엇인가요?",
+      "c": [
+        "ARP (Address Resolution Protocol)",
+        "BGP (Border Gateway Protocol)",
+        "STP (Spanning Tree Protocol)"
+      ],
+      "a": 1,
+      "why": "서로 다른 자율 시스템(AS) 간 인터넷 경로 교환은 정책 기반 외부 라우팅 프로토콜인 BGP가 담당합니다."
+    },
+    "related": [
+      "L3-04",
+      "L7-09",
+      "SEC-06"
+    ]
+  }
+]

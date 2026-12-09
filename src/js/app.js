@@ -177,8 +177,13 @@ function setMode(targetMode, opts = {}) {
     if (opts.preset) {
       const faultMatch = data.topologies.faultPresets.find(f => f.id === opts.preset);
       const topoMatch = data.topologies.topologies.find(t => t.id === opts.preset);
-      if (faultMatch) state.simState.faultId = faultMatch.id;
-      else if (topoMatch) { state.simState.topologyId = topoMatch.id; state.simState.faultId = 'normal'; }
+      if (faultMatch) {
+        state.simState.faultId = faultMatch.id;
+        if (faultMatch.topology) state.simState.topologyId = faultMatch.topology;
+      } else if (topoMatch) {
+        state.simState.topologyId = topoMatch.id;
+        state.simState.faultId = 'normal';
+      }
     }
     window.NA.simUI?.activate(opts);
   } else if (!opts.silent) {

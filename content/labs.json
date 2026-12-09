@@ -9,7 +9,9 @@
     "commands": "# 1. 도메인 이름 해석(DNS A 레코드 및 TTL) 확인\ndig +noall +answer example.com A\n\n# 2. TCP 연결, TLS 핸드셰이크, HTTP 요청/응답 헤더와 단계별 시간 측정\ncurl -sS -o /dev/null -v \\\n  -w \"dns=%{time_namelookup}s tcp=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s\\n\" \\\n  https://example.com",
     "answer": "dig는 UDP 53 이름 해석만 단독으로 검증하고, curl -v -w는 TCP/TLS/HTTP 전체 경로와 구간별 지연 시간을 한 번에 분해해 보여 줍니다. 어느 구간의 시간이 튀는지 보면 장애 계층을 즉시 좁힐 수 있습니다.",
     "docs": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview",
-    "next": ["L0-04"],
+    "next": [
+      "L0-04"
+    ],
     "quiz": {
       "question": "curl -w 출력에서 time_namelookup=0.01s, time_connect=0.04s, time_appconnect=0.08s인데 time_starttransfer(TTFB)만 4.20s로 매우 길다면 가장 유력한 병목 위치는 어디인가요?",
       "choices": [
@@ -26,12 +28,20 @@
       "fields": [
         {
           "label": "1) 가장 먼저 점검해야 할 계층",
-          "options": ["L2 스위치 STP 상태", "DNS 이름 해석 및 /etc/resolv.conf", "PostgreSQL 인덱스 스캔"],
+          "options": [
+            "L2 스위치 STP 상태",
+            "DNS 이름 해석 및 /etc/resolv.conf",
+            "PostgreSQL 인덱스 스캔"
+          ],
           "correct": "DNS 이름 해석 및 /etc/resolv.conf"
         },
         {
           "label": "2) 원인을 확인하는 대표 명령",
-          "options": ["dig shop.example.test A && cat /etc/resolv.conf", "chmod 644 index.html", "df -h"],
+          "options": [
+            "dig shop.example.test A && cat /etc/resolv.conf",
+            "chmod 644 index.html",
+            "df -h"
+          ],
           "correct": "dig shop.example.test A && cat /etc/resolv.conf"
         }
       ],
@@ -51,7 +61,9 @@
     "commands": "# macOS / Linux에서 L2 MAC(-e), 숫자 주소(-nn), 상위 5패킷만 캡처\nsudo tcpdump -i any -e -nn -c 5 'tcp port 443'\n\n# 권한 없이 즉시 실습하려면 상단 '라이브 패킷 시뮬레이터' 탭에서\n# '요청 보내기' 후 하단 Hex/Diff 인스펙터에서 L2·L3·L4 바이트를 직접 클릭해 보세요.",
     "answer": "tcpdump의 -e 옵션은 L2 이더넷 헤더(MAC·EtherType)를 함께 출력하고, -nn 옵션은 IP와 포트 번호를 이름 대신 원래 숫자로 표시해 캡슐화 구조를 정확히 보게 해 줍니다.",
     "docs": "https://datatracker.ietf.org/doc/html/rfc791",
-    "next": ["L0-01"],
+    "next": [
+      "L0-01"
+    ],
     "quiz": {
       "question": "클라이언트 PC(192.168.1.10)가 인터넷 웹 서버(203.0.113.10)로 패킷을 보낼 때, PC에서 나가는 이더넷 프레임의 Dst MAC과 Dst IP에는 각각 무엇이 들어가나요?",
       "choices": [
@@ -68,18 +80,1378 @@
       "fields": [
         {
           "label": "1) 라우터 WAN 출구에서의 IPv4 TTL 값",
-          "options": ["64 (변하지 않음)", "63 (라우터 통과 시 1 감소)", "128 (2배 증가)"],
+          "options": [
+            "64 (변하지 않음)",
+            "63 (라우터 통과 시 1 감소)",
+            "128 (2배 증가)"
+          ],
           "correct": "63 (라우터 통과 시 1 감소)"
         },
         {
           "label": "2) SNAT 통과 후 IPv4 Src IP 값",
-          "options": ["192.168.1.10 유지", "198.51.100.25 (라우터 WAN 공인 IP로 변환)", "203.0.113.10"],
+          "options": [
+            "192.168.1.10 유지",
+            "198.51.100.25 (라우터 WAN 공인 IP로 변환)",
+            "203.0.113.10"
+          ],
           "correct": "198.51.100.25 (라우터 WAN 공인 IP로 변환)"
         }
       ],
       "outputs": {
         "ok": "정확합니다! L3 NAT 라우터를 지나면 L2 MAC 쌍이 WAN 링크용으로 교체되고, TTL은 64→63으로 1 줄며, Src IP는 192.168.1.10→198.51.100.25로 SNAT 변환됩니다.",
         "bad": "L3 NAT 라우터는 매 홉마다 TTL을 1 줄이고(64→63), 사설 출발지 IP(192.168.1.10)를 공인 WAN IP(198.51.100.25)로 변환해 인터넷으로 내보냅니다."
+      }
+    }
+  },
+  {
+    "view": "L2-02",
+    "env": "로컬 CLI",
+    "title": "내 PC의 NIC MAC 주소와 MTU 1500 확인하기",
+    "start": "macOS 또는 Linux 터미널에서 호스트 네트워크 인터페이스 정보를 조회할 수 있습니다.",
+    "task": "Linux `ip link show` 또는 macOS `ifconfig`로 활성 NIC의 48비트 MAC 주소(ether/link/ether)와 MTU(1500)를 확인하세요.",
+    "success": "활성 인터페이스에서 6바이트 16진수 MAC 주소와 mtu 1500, UP/LOWER_UP 플래그를 정확히 식별할 수 있습니다.",
+    "commands": "# Linux\nip -br link show\nip -s link show eth0   # RX/TX 에러·드롭 카운터까지 함께 확인\n\n# macOS\nifconfig en0 | grep -E 'flags|ether|mtu|status'",
+    "answer": "인터페이스에 LOWER_UP과 status: active가 떠 있어야 L1 링크가 정상이며, MAC 주소 6바이트와 기본 MTU 1500이 L2 이더넷 프레임의 기준이 됩니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "L2-04"
+    ],
+    "quiz": {
+      "question": "이더넷 II 프레임의 EtherType 값이 `0x0806`으로 캡처되었습니다. 이 프레임의 페이로드는 어떤 프로토콜인가요?",
+      "choices": [
+        "IPv4 패킷 (0x0800)",
+        "ARP 메시지 (0x0806)",
+        "IPv6 패킷 (0x86DD)"
+      ],
+      "answer": 1,
+      "why": "0x0800은 IPv4, 0x0806은 ARP, 0x86DD는 IPv6, 0x8100은 802.1Q VLAN 태그입니다."
+    },
+    "sim": {
+      "prompt": "이더넷 프레임 덤프에서 각 필드의 의미를 판독하세요.",
+      "broken": "0000  ff ff ff ff ff ff 02 aa bb 00 01 10 08 06 ...",
+      "fields": [
+        {
+          "label": "1) 목적지 MAC(ff:ff:ff:ff:ff:ff)의 성격",
+          "options": [
+            "유니캐스트 (단일 대상)",
+            "브로드캐스트 (같은 LAN 전체)",
+            "멀티캐스트"
+          ],
+          "correct": "브로드캐스트 (같은 LAN 전체)"
+        },
+        {
+          "label": "2) 오프셋 12..14의 08 06이 가리키는 프로토콜",
+          "options": [
+            "IPv4",
+            "ARP",
+            "TCP"
+          ],
+          "correct": "ARP"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 브로드캐스트 MAC + EtherType 0x0806은 같은 LAN 전체에 게이트웨이 MAC을 묻는 ARP Request 프레임입니다.",
+        "bad": "ff:ff:ff:ff:ff:ff는 L2 브로드캐스트이고 0x0806은 ARP 프로토콜입니다."
+      }
+    }
+  },
+  {
+    "view": "L2-04",
+    "env": "로컬 CLI",
+    "title": "ARP 캐시 테이블 조회로 기본 게이트웨이 MAC 확인하기",
+    "start": "PC가 기본 게이트웨이와 통신한 뒤 L2 이웃 매핑을 캐시하고 있습니다.",
+    "task": "Linux `ip neigh show` 또는 macOS `arp -an`으로 현재 LAN 기본 게이트웨이 IP에 매핑된 MAC 주소를 확인하고, 라이브 시뮬레이터 `장애 7(ARP 무응답)`에서 복구해 보세요.",
+    "success": "기본 게이트웨이 IP와 6바이트 MAC 주소의 1:1 매핑(REACHABLE/STALE)을 확인합니다.",
+    "commands": "# Linux: 기본 게이트웨이 확인 후 ARP(이웃) 테이블 조회\nip route show default\nip neigh show\n\n# macOS\nroute -n get default | grep gateway\narp -an",
+    "answer": "원격 인터넷으로 나가는 모든 패킷은 목적지 IP가 달라도 L2 Dst MAC이 이 표에 나온 기본 게이트웨이의 MAC으로 설정됩니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc826",
+    "next": [
+      "L2-05"
+    ],
+    "quiz": {
+      "question": "PC(192.168.1.10/24)가 구글 DNS(8.8.8.8)로 ping을 보낼 때, PC의 ARP 캐시에는 어느 IP의 MAC 주소가 기록되어야 하나요?",
+      "choices": [
+        "8.8.8.8의 MAC 주소",
+        "같은 LAN의 기본 게이트웨이 라우터(192.168.1.1)의 MAC 주소",
+        "MAC 주소는 필요 없다"
+      ],
+      "answer": 1,
+      "why": "8.8.8.8은 다른 서브넷에 있으므로 PC는 기본 게이트웨이(192.168.1.1)의 MAC을 ARP로 조회해 프레임을 넘깁니다."
+    },
+    "sim": {
+      "prompt": "게이트웨이 통신 불가 장애 원인을 진단하세요.",
+      "broken": "$ ip neigh show\n192.168.1.1 dev eth0  FAILED",
+      "fields": [
+        {
+          "label": "1) FAILED 상태의 의미",
+          "options": [
+            "DNS 서버 응답 지연",
+            "ARP Request를 여러 번 보냈으나 192.168.1.1에서 ARP Reply가 오지 않음",
+            "TLS 인증서 만료"
+          ],
+          "correct": "ARP Request를 여러 번 보냈으나 192.168.1.1에서 ARP Reply가 오지 않음"
+        },
+        {
+          "label": "2) 첫 확인 조치",
+          "options": [
+            "게이트웨이 전원·VLAN 태그·물리 링크 및 스위치 포트 확인",
+            "브라우저 쿠키 삭제",
+            "HTTP 포트 8080 재시작"
+          ],
+          "correct": "게이트웨이 전원·VLAN 태그·물리 링크 및 스위치 포트 확인"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! ARP FAILED는 L2 구간에서 게이트웨이와 닿지 않는다는 뜻이므로 물리 링크·VLAN·게이트웨이 상태를 먼저 점검해야 합니다.",
+        "bad": "ip neigh의 FAILED는 게이트웨이 ARP 응답 실패(L2 단절)를 뜻합니다."
+      }
+    }
+  },
+  {
+    "view": "L2-05",
+    "env": "시뮬레이터",
+    "title": "802.1Q VLAN 태그(0x8100) 바이트 변화 직접 추적하기",
+    "start": "라이브 시뮬레이터의 `사내 VLAN·DMZ` 프리셋에서 VLAN 10 PC가 VLAN 20 서버로 HTTPS 요청을 보냅니다.",
+    "task": "시뮬레이터에서 토폴로지를 `사내 VLAN·DMZ`로 전환하고, `office_pc → acc_sw`(Access)와 `acc_sw → core_l3`(Trunk VID 10), `core_l3 → dmz_fw`(Trunk VID 20) 세 홉의 Hex Dump 오프셋 12..16을 비교하세요.",
+    "success": "Access 링크(14B 헤더)와 Trunk 링크(18B 헤더, `81 00 00 0a` → `81 00 00 14`)의 4바이트 태그 삽입·교체·제거를 직접 확인합니다.",
+    "commands": "# Linux에서 802.1Q VLAN 인터페이스 및 패킷 태그(-e) 확인 명령 예시\nip -d link show type vlan\nsudo tcpdump -i eth0 -e -nn 'vlan 10 or vlan 20'\n\n# 브라우저 실습: 상단 '라이브 패킷 시뮬레이터' → 토폴로지 '사내 VLAN·DMZ' 선택",
+    "answer": "Trunk 구간에서는 이더넷 헤더 12번 바이트에 `81 00`(TPID) + 2바이트 VLAN ID(`00 0a`=10, `00 14`=20)가 삽입되어 헤더 길이가 14B에서 18B로 늘어납니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "L3-03"
+    ],
+    "quiz": {
+      "question": "Trunk 링크에서 802.1Q VLAN 20 태그가 붙은 이더넷 프레임의 오프셋 12..16 바이트 값은 무엇인가요?",
+      "choices": [
+        "08 00 45 00",
+        "81 00 00 14 (TPID 0x8100 + VID 20)",
+        "ff ff ff ff"
+      ],
+      "answer": 1,
+      "why": "0x8100은 802.1Q TPID이고, 10진수 20은 16진수로 0x0014입니다."
+    },
+    "sim": {
+      "prompt": "사내 VLAN 10 PC에서 VLAN 20 서버로 접속이 안 될 때 올바른 복구 조치를 고르세요.",
+      "broken": "증상: VLAN 10 내부 PC끼리는 ping 성공, L3 코어(10.30.10.1) ping 실패\n스위치 설정: interface Gi0/24 switchport mode trunk / allowed vlan 20",
+      "fields": [
+        {
+          "label": "1) 장애 원인",
+          "options": [
+            "Trunk 포트 허용 목록에 VLAN 10이 빠져 있음",
+            "DNS A 레코드 오타",
+            "TLS 버전 불일치"
+          ],
+          "correct": "Trunk 포트 허용 목록에 VLAN 10이 빠져 있음"
+        },
+        {
+          "label": "2) 복구 설정",
+          "options": [
+            "Trunk 포트에 VLAN 10, 20 모두 허용",
+            "PC에 공인 IP 수동 입력",
+            "MTU를 500으로 축소"
+          ],
+          "correct": "Trunk 포트에 VLAN 10, 20 모두 허용"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! Trunk 포트에 VLAN 10을 추가 허용하면 802.1Q 태그 프레임이 L3 코어 스위치로 정상 전달됩니다.",
+        "bad": "allowed vlan에 20만 들어 있어 VLAN 10 프레임이 Trunk에서 차단되고 있습니다."
+      }
+    }
+  },
+  {
+    "view": "L3-03",
+    "env": "모의 계산",
+    "title": "실무 CIDR 서브넷(10.20.1.64/26) 범위 직접 계산하기",
+    "start": "클라우드 VPC나 쿠버네티스 노드 대역을 설계할 때 CIDR 블록의 시작·끝 주소와 할당 가능 IP 수를 빠르게 계산해야 합니다.",
+    "task": "10.20.1.64/26 대역의 서브넷 마스크, 네트워크 주소, 브로드캐스트 주소, 사용 가능 호스트 수를 계산하고 아래 모의 검증기로 확인하세요.",
+    "success": "/26이 호스트 6비트(총 64개, 유효 62개, .64~.127)임을 오차 없이 계산할 수 있습니다.",
+    "commands": "# Python 한 줄로 CIDR 범위 즉시 검증하기 (표준 라이브러리 ipaddress)\npython3 -c \"import ipaddress; n=ipaddress.ip_network('10.20.1.64/26'); print('mask:', n.netmask, 'net:', n.network_address, 'bcast:', n.broadcast_address, 'usable:', n.num_addresses-2)\"",
+    "answer": "/26은 앞 26비트가 네트워크, 뒤 6비트가 호스트이므로 2^6=64개 주소(10.20.1.64~10.20.1.127)를 가지며, 네트워크(.64)와 브로드캐스트(.127)를 뺀 62개를 호스트에 할당합니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc1918",
+    "next": [
+      "L3-04"
+    ],
+    "quiz": {
+      "question": "192.168.10.0/24 대역을 동일한 크기의 서브넷 4개로 쪼개면 각 서브넷의 CIDR 접두사는 무엇이 되나요?",
+      "choices": [
+        "/25 (각 128개)",
+        "/26 (각 64개)",
+        "/27 (각 32개)"
+      ],
+      "answer": 1,
+      "why": "4개로 나누려면 2비트(2^2=4)를 네트워크 비트로 빌려 와야 하므로 24 + 2 = /26(각 64개 주소)이 됩니다."
+    },
+    "sim": {
+      "prompt": "10.20.1.64/26 서브넷의 정확한 경계를 선택하세요.",
+      "broken": "대상 CIDR: 10.20.1.64/26 (호스트 비트 = 32 - 26 = 6비트)",
+      "fields": [
+        {
+          "label": "1) 브로드캐스트 주소",
+          "options": [
+            "10.20.1.127",
+            "10.20.1.128",
+            "10.20.1.255"
+          ],
+          "correct": "10.20.1.127"
+        },
+        {
+          "label": "2) 일반 네트워크 기준 사용 가능 호스트 수",
+          "options": [
+            "64개",
+            "62개 (.65 ~ .126)",
+            "30개"
+          ],
+          "correct": "62개 (.65 ~ .126)"
+        }
+      ],
+      "outputs": {
+        "ok": "완벽합니다! 10.20.1.64/26은 .64(네트워크)~.127(브로드캐스트)이며 .65~.126 총 62개를 호스트에 할당할 수 있습니다.",
+        "bad": "64 + 64 - 1 = 127이 브로드캐스트 주소이고, 첫·끝 2개를 빼면 62개입니다."
+      }
+    }
+  },
+  {
+    "view": "L3-04",
+    "env": "로컬 CLI",
+    "title": "ip route get으로 특정 목적지 IP의 실제 선택 경로 확인하기",
+    "start": "라우팅 테이블에 경로가 여러 개일 때 커널이 LPM 규칙으로 어느 인터페이스와 게이트웨이를 고르는지 확인합니다.",
+    "task": "Linux `ip route get 203.0.113.10` 또는 macOS `route -n get 203.0.113.10`으로 실제 선택되는 출력 인터페이스와 출발 IP를 조회하세요.",
+    "success": "목적지 IP에 대해 커널이 선택한 다음 홉(via), 출력 NIC(dev), 출발 IP(src)를 해석할 수 있습니다.",
+    "commands": "# Linux: 전체 라우팅 테이블 및 특정 목적지 LPM 판정 결과\nip route show\nip route get 203.0.113.10\n\n# macOS\nnetstat -rn -f inet\nroute -n get 203.0.113.10",
+    "answer": "복잡한 VPN·컨테이너 환경에서는 라우팅 테이블을 눈으로 읽기보다 `ip route get <목적지IP>`로 커널의 최종 LPM 결정을 직접 묻는 것이 가장 정확합니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "L3-06"
+    ],
+    "quiz": {
+      "question": "라우팅 테이블에 `0.0.0.0/0 via 10.0.0.1`, `10.20.0.0/16 via 10.0.0.2`, `10.20.1.0/24 via 10.0.0.3` 세 경로가 있을 때 목적지 `10.20.1.50`은 어디로 가나요?",
+      "choices": [
+        "10.0.0.1 (기본 경로)",
+        "10.0.0.2 (/16 경로)",
+        "10.0.0.3 (/24 최장 접두사 일치)"
+      ],
+      "answer": 2,
+      "why": "세 경로 모두 일치하지만 접두사가 가장 긴 /24(10.20.1.0/24)가 LPM 규칙으로 선택됩니다."
+    },
+    "sim": {
+      "prompt": "아래 라우팅 테이블에서 목적지 10.20.2.11 패킷의 다음 홉을 고르세요.",
+      "broken": "default via 192.168.1.1 dev eth0\n10.20.0.0/16 via 10.99.0.1 dev wg0\n10.20.2.0/24 via 10.99.0.254 dev tun0",
+      "fields": [
+        {
+          "label": "1) 선택되는 라우팅 엔트리",
+          "options": [
+            "default (0.0.0.0/0)",
+            "10.20.0.0/16",
+            "10.20.2.0/24 (24비트 최장 일치)"
+          ],
+          "correct": "10.20.2.0/24 (24비트 최장 일치)"
+        },
+        {
+          "label": "2) 패킷이 나가는 출력 인터페이스",
+          "options": [
+            "eth0",
+            "wg0",
+            "tun0"
+          ],
+          "correct": "tun0"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 10.20.2.0/24가 가장 긴 24비트 일치이므로 tun0(via 10.99.0.254)으로 전달됩니다.",
+        "bad": "LPM 규칙에 따라 /0, /16, /24 중 가장 긴 /24 경로(tun0)가 선택됩니다."
+      }
+    }
+  },
+  {
+    "view": "L3-06",
+    "env": "로컬 CLI",
+    "title": "내 사설 IP와 외부에서 보이는 공인 IP(NAT 결과) 비교하기",
+    "start": "PC의 로컬 NIC에는 사설 IP가 할당되어 있지만, 인터넷 서버는 NAT 라우터의 공인 IP를 보게 됩니다.",
+    "task": "로컬 NIC IP(`ip addr` / `ifconfig`)와 외부 에코 서비스(`curl -s https://ifconfig.me`)가 돌려주는 공인 IP를 비교하고, 라이브 시뮬레이터에서 `#38 HTTP nat→inet` 홉의 SNAT DIFF를 확인하세요.",
+    "success": "사설 IP(예: 192.168.x.x)와 공인 IP가 서로 다르며 NAT 경계에서 Src IP·Port가 변환됨을 설명할 수 있습니다.",
+    "commands": "# 1. 내 로컬 NIC 사설 IP 확인 (Linux / macOS)\nip -4 -br addr 2>/dev/null || ifconfig | grep 'inet '\n\n# 2. 외부 인터넷 서버가 관측하는 내 공인 IP 확인\ncurl -sS --max-time 5 https://ifconfig.me && echo",
+    "answer": "외부 웹 서버 로그에 찍히는 클라이언트 IP는 내 PC의 사설 IP가 아니라 출구 NAT 라우터의 공인 IP입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc1918",
+    "next": [
+      "L3-07"
+    ],
+    "quiz": {
+      "question": "방화벽이 공인 VIP(203.0.113.10:443)로 들어온 고객 요청을 DMZ 내부 프록시(10.10.10.10:443)로 연결해 줄 때 수행하는 변환은 무엇인가요?",
+      "choices": [
+        "SNAT (출발지 주소 변환)",
+        "DNAT (목적지 주소 변환)",
+        "ARP 브로드캐스트"
+      ],
+      "answer": 1,
+      "why": "들어오는 패킷의 목적지(Destination) IP를 공인 VIP에서 내부 DMZ IP로 바꾸므로 DNAT입니다."
+    },
+    "sim": {
+      "prompt": "NAPT 세션 변환 전후의 패킷 값을 검증하세요.",
+      "broken": "PC(192.168.1.10:51432) → NAT 라우터(WAN 198.51.100.25) → 서버(203.0.113.10:443)",
+      "fields": [
+        {
+          "label": "1) 서버가 보는 패킷의 Src IP",
+          "options": [
+            "192.168.1.10",
+            "198.51.100.25",
+            "203.0.113.10"
+          ],
+          "correct": "198.51.100.25"
+        },
+        {
+          "label": "2) 응답이 NAT 라우터에 돌아왔을 때 원래 PC를 찾는 기준",
+          "options": [
+            "NAT 상태 테이블에 기록된 외부 매핑 포트 번호",
+            "HTTP User-Agent 헤더",
+            "DNS TTL 값"
+          ],
+          "correct": "NAT 상태 테이블에 기록된 외부 매핑 포트 번호"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! NAPT는 외부 공인 IP + 고유 매핑 포트로 각 사설 PC 세션을 구분해 정확히 역변환합니다.",
+        "bad": "서버는 NAT 라우터 WAN 공인 IP를 보며, 라우터는 NAT 상태 테이블의 외부 포트로 원래 PC를 찾습니다."
+      }
+    }
+  },
+  {
+    "view": "L3-07",
+    "env": "로컬 CLI",
+    "title": "ping과 traceroute로 경유 홉·RTT·TTL 만료 관측하기",
+    "start": "터미널에서 원격 목적지까지의 L3 도달성과 경유 라우터 목록을 측정할 수 있습니다.",
+    "task": "`ping -c 4 1.1.1.1`로 왕복 RTT와 손실률을 측정하고, `traceroute -n -m 8 1.1.1.1`로 TTL 1부터 8까지 각 홉의 라우터 IP를 확인하세요.",
+    "success": "각 홉의 IP와 3회 측정 RTT를 읽고, 중간 홉 `* * *`가 반드시 장애가 아님을 구분할 수 있습니다.",
+    "commands": "# 1. 4회 ICMP Echo 요청으로 RTT와 손실률 확인\nping -c 4 1.1.1.1\n\n# 2. DNS 역조회 생략(-n)으로 최대 8홉 경로 추적\ntraceroute -n -m 8 1.1.1.1",
+    "answer": "traceroute의 각 줄은 TTL을 1씩 늘려 보내서 ICMP Time Exceeded(Type 11)를 응답한 라우터들입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc791",
+    "next": [
+      "L4-01"
+    ],
+    "quiz": {
+      "question": "traceroute 결과에서 3번째 홉만 `* * *`로 표시되고 4~8번째 홉과 최종 목적지는 15ms로 정상 응답했습니다. 올바른 해석은?",
+      "choices": [
+        "3번째 라우터에서 모든 웹 트래픽이 100% 손실되고 있습니다.",
+        "3번째 라우터가 ICMP Time Exceeded 응답만 제한(필터링)했을 뿐, 실제 패킷 포워딩은 정상입니다.",
+        "로컬 PC의 NIC가 고장 났습니다."
+      ],
+      "answer": 1,
+      "why": "최종 목적지까지 정상 도달했다면 중간 홉의 `* * *`는 해당 라우터가 보안·부하 정책으로 ICMP 오류 응답만 보내지 않는 정상 현상입니다."
+    },
+    "sim": {
+      "prompt": "TTL=1 설정 장애 시 발생하는 프로토콜 동작을 맞추세요.",
+      "broken": "클라이언트 PC 초기 TTL=1 설정 후 https://shop.example.test 요청 전송",
+      "fields": [
+        {
+          "label": "1) 패킷이 폐기되는 위치",
+          "options": [
+            "첫 번째 L3 라우터(192.168.1.1)에서 TTL 1→0으로 폐기",
+            "L2 스위치에서 폐기",
+            "PostgreSQL DB에서 폐기"
+          ],
+          "correct": "첫 번째 L3 라우터(192.168.1.1)에서 TTL 1→0으로 폐기"
+        },
+        {
+          "label": "2) 라우터가 PC에 돌려보내는 오류 패킷",
+          "options": [
+            "HTTP 503",
+            "ICMP Type 11 (Time Exceeded)",
+            "DNS NXDOMAIN"
+          ],
+          "correct": "ICMP Type 11 (Time Exceeded)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! L2 스위치는 TTL을 건드리지 않고, 첫 L3 라우터가 TTL 1→0으로 폐기하며 ICMP Type 11을 회신합니다.",
+        "bad": "TTL은 L3 라우터가 1 줄여 0이 될 때 폐기하고 ICMP Type 11(Time Exceeded)을 반환합니다."
+      }
+    }
+  },
+  {
+    "view": "L4-01",
+    "env": "로컬 CLI",
+    "title": "내 PC의 수신(LISTEN) 포트와 활성 5-Tuple 소켓 확인하기",
+    "start": "호스트 OS가 현재 열어 둔 수신 포트와 외부로 연결된 5-Tuple 소켓 목록을 확인할 수 있습니다.",
+    "task": "Linux `ss -tulpn` 또는 macOS `lsof -nP -iTCP -sTCP:LISTEN`으로 로컬에서 열려 있는 TCP/UDP 포트와 바인딩 주소를 확인하세요.",
+    "success": "`127.0.0.1:<포트>`(로컬 전용)와 `0.0.0.0:<포트>`/`*:<포트>`(외부 수신 가능)의 차이를 구분합니다.",
+    "commands": "# Linux: 수신 중인 TCP/UDP 소켓과 프로세스 확인\nss -tulpn\nss -tan state established | head -n 15\n\n# macOS\nlsof -nP -iTCP -sTCP:LISTEN | head -n 15",
+    "answer": "서비스 접속이 안 될 때 서버에서 `ss -lntp`로 해당 포트가 실제로 열려 있는지, 127.0.0.1에만 묶여 있지는 않은지 확인하는 것이 1순위입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9293",
+    "next": [
+      "L4-04"
+    ],
+    "quiz": {
+      "question": "서버에서 `ss -lntp`를 실행했더니 API 서버가 `127.0.0.1:8080`에 LISTEN 중입니다. 같은 VPC의 다른 로드밸런서에서 8080 포트로 접속하면 어떻게 되나요?",
+      "choices": [
+        "정상 연결된다.",
+        "외부 NIC로 들어오는 연결이 거절되어 Connection refused가 발생한다.",
+        "자동으로 포트 443으로 리다이렉트된다."
+      ],
+      "answer": 1,
+      "why": "127.0.0.1은 로컬 루프백 전용이므로 다른 서버의 접속을 받으려면 0.0.0.0:8080 또는 내부 NIC IP에 바인딩해야 합니다."
+    },
+    "sim": {
+      "prompt": "소켓 5-Tuple에 대한 올바른 판단을 고르세요.",
+      "broken": "서버: 10.10.10.10:443 (LISTEN 1개)\n클라이언트 A(198.51.100.25:42000), 클라이언트 B(198.51.100.25:42001) 동시 접속",
+      "fields": [
+        {
+          "label": "1) 두 클라이언트가 동시에 443 포트를 쓸 수 있는 이유",
+          "options": [
+            "출발지 임시 포트가 42000 vs 42001로 달라 5-Tuple이 서로 다르기 때문",
+            "TCP가 두 요청을 하나의 바이트 스트림으로 섞어 보내기 때문",
+            "443 포트는 UDP 전용이기 때문"
+          ],
+          "correct": "출발지 임시 포트가 42000 vs 42001로 달라 5-Tuple이 서로 다르기 때문"
+        },
+        {
+          "label": "2) 5-Tuple에 포함되지 않는 항목",
+          "options": [
+            "출발지/목적지 IP와 포트",
+            "프로토콜(TCP/UDP)",
+            "L2 MAC 주소"
+          ],
+          "correct": "L2 MAC 주소"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 5-Tuple은 (프로토콜, Src IP, Src Port, Dst IP, Dst Port)이며 L2 MAC은 포함되지 않습니다.",
+        "bad": "5-Tuple은 L3/L4 정보 5가지로 연결을 유일 식별하며 L2 MAC은 포함되지 않습니다."
+      }
+    }
+  },
+  {
+    "view": "L4-04",
+    "env": "로컬 CLI",
+    "title": "TCP 소켓 상태(ESTABLISHED·TIME_WAIT·CLOSE_WAIT) 집계하기",
+    "start": "운영 중인 서버에서 TCP 상태별 소켓 분포를 보면 연결 재사용 여부와 소켓 누수를 즉시 알 수 있습니다.",
+    "task": "Linux `ss -tan` 또는 macOS `netstat -an -p tcp`로 현재 호스트의 TCP 상태별 개수를 집계하세요.",
+    "success": "ESTABLISHED, TIME_WAIT, CLOSE_WAIT 상태를 구분하고 각각의 원인을 설명할 수 있습니다.",
+    "commands": "# Linux: TCP 상태별 소켓 수 집계\nss -tan | awk 'NR>1 {c[$1]++} END {for (s in c) print s, c[s]}'\n\n# macOS\nnetstat -an -p tcp | awk '/^tcp/ {c[$6]++} END {for (s in c) print s, c[s]}'",
+    "answer": "TIME_WAIT 폭주는 짧은 연결 반복(Keep-Alive 미사용), CLOSE_WAIT 누적은 앱 코드의 소켓 close() 누락 신호입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9293",
+    "next": [
+      "L4-07"
+    ],
+    "quiz": {
+      "question": "백엔드 서버에서 `CLOSE_WAIT` 소켓이 수천 개씩 계속 늘어나며 결국 파일 디스크립터 고갈(Too many open files)이 발생했습니다. 가장 유력한 원인은?",
+      "choices": [
+        "상대방의 FIN을 받은 뒤 서버 애플리케이션 코드가 소켓을 close()하지 않고 방치하는 버그",
+        "DNS TTL이 너무 짧아서 발생",
+        "이더넷 MTU가 1500이라서 발생"
+      ],
+      "answer": 0,
+      "why": "CLOSE_WAIT은 상대방이 종료(FIN)를 보냈는데 내 앱이 소켓을 닫지 않아 머무는 상태이므로 앱 코드의 리소스 해제 누락을 점검해야 합니다."
+    },
+    "sim": {
+      "prompt": "TCP 3-Way Handshake와 4-Way 종료의 핵심을 확인하세요.",
+      "broken": "Client -> Server: SYN (Seq=1000)\nServer -> Client: SYN, ACK (Seq=5000, Ack=?)",
+      "fields": [
+        {
+          "label": "1) 서버 SYN-ACK의 Ack 번호 값",
+          "options": [
+            "1000",
+            "1001 (클라이언트 ISN + 1)",
+            "5001"
+          ],
+          "correct": "1001 (클라이언트 ISN + 1)"
+        },
+        {
+          "label": "2) TIME_WAIT 상태에 들어가는 주체",
+          "options": [
+            "먼저 FIN을 보낸 쪽 (Active Close)",
+            "항상 서버 쪽만",
+            "L2 스위치"
+          ],
+          "correct": "먼저 FIN을 보낸 쪽 (Active Close)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! SYN은 시퀀스 1을 소비하므로 Ack=1001이 되고, 먼저 종료를 시작한 Active Close 측이 TIME_WAIT을 유지합니다.",
+        "bad": "SYN 플래그는 시퀀스 번호 1을 소비하므로 Ack=1001이며, 먼저 FIN을 보낸 쪽이 TIME_WAIT에 진입합니다."
+      }
+    }
+  },
+  {
+    "view": "L4-07",
+    "env": "로컬 CLI",
+    "title": "nc -zv로 열린 포트·닫힌 포트(refused)·차단 포트(timed out) 판별하기",
+    "start": "TCP 3-Way Handshake 테스트 도구 `nc`로 세 가지 포트 상태를 직접 비교합니다.",
+    "task": "로컬에서 `nc -zv -w 2 127.0.0.1 1` (닫힌 포트 → 즉시 refused)과 `nc -zv -w 2 example.com 443` (열린 포트 → succeeded)을 실행하고, 라이브 시뮬레이터 `장애 2`에서 방화벽 DROP과 REJECT를 비교하세요.",
+    "success": "succeeded, Connection refused(TCP RST), Operation timed out(DROP) 세 결과를 패킷 수준에서 구분합니다.",
+    "commands": "# 1. 열린 TCP 443 연결 테스트\nnc -zv -w 3 example.com 443\n\n# 2. 닫힌 로컬 포트 테스트 (즉시 Connection refused = TCP RST)\nnc -zv -w 2 127.0.0.1 1",
+    "answer": "즉시 거절(refused)은 패킷이 목적지에 닿았고 TCP RST가 돌아왔다는 뜻이고, 시간 초과(timed out)는 중간 방화벽 DROP 또는 경로 단절을 의심해야 합니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9293",
+    "next": [
+      "L4-08"
+    ],
+    "quiz": {
+      "question": "방화벽 차단 정책을 DROP에서 REJECT로 바꿨을 때 클라이언트가 겪는 가장 뚜렷한 변화는 무엇인가요?",
+      "choices": [
+        "오래 기다리던 Connection timed out 대신 TCP RST를 받아 즉시 Connection refused로 실패합니다.",
+        "차단이 풀려 200 OK가 됩니다.",
+        "UDP로 자동 우회됩니다."
+      ],
+      "answer": 0,
+      "why": "DROP은 무응답으로 클라이언트가 타임아웃될 때까지 기다리게 하고, REJECT는 TCP RST나 ICMP Unreachable을 즉시 돌려보냅니다."
+    },
+    "sim": {
+      "prompt": "두 장애 증상에 맞는 원인 계층을 매칭하세요.",
+      "broken": "사례 1: nc -zv 10.10.20.11 8080 -> 3초 대기 후 timed out\n사례 2: nc -zv 10.10.20.11 8080 -> 0.01초 만에 Connection refused",
+      "fields": [
+        {
+          "label": "1) 사례 1(timed out)의 가장 유력한 원인",
+          "options": [
+            "방화벽/Security Group DROP 또는 라우팅 단절",
+            "앱 프로세스만 정상 종료됨",
+            "HTTP JSON 문법 오류"
+          ],
+          "correct": "방화벽/Security Group DROP 또는 라우팅 단절"
+        },
+        {
+          "label": "2) 사례 2(refused)의 가장 유력한 원인",
+          "options": [
+            "해당 서버의 8080 포트에 LISTEN 중인 프로세스가 없음(또는 127.0.0.1 바인딩)",
+            "DNS 서버 정지",
+            "광케이블 단선"
+          ],
+          "correct": "해당 서버의 8080 포트에 LISTEN 중인 프로세스가 없음(또는 127.0.0.1 바인딩)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! timed out은 DROP/경로 문제, refused는 호스트 도달 후 포트 미수신(TCP RST)으로 구분합니다.",
+        "bad": "timed out=무응답 DROP/경로 단절, refused=TCP RST(포트 미수신 또는 REJECT)입니다."
+      }
+    }
+  },
+  {
+    "view": "L4-08",
+    "env": "시뮬레이터",
+    "title": "L7 LB 헬스체크 장애 우회와 503 장애 복구 체험하기",
+    "start": "라이브 시뮬레이터의 L7 리버스 프록시 뒤에 API 서버 #1과 #2가 연결되어 있습니다.",
+    "task": "시뮬레이터에서 `장애 4(백엔드 API 전부 다운)`를 선택해 HTTP 503 응답을 확인한 뒤, `API 서버 #2`만 클릭해 '서버 정상'을 켜고 다시 전송해 #2로 자동 우회되는지 검증하세요.",
+    "success": "백엔드 0대일 때 L7 프록시가 503을 반환하고, 1대만 복구해도 즉시 정상 API로 트래픽이 전환됨을 확인합니다.",
+    "commands": "# 운영 환경에서 LB 뒤 백엔드 상태 점검 순서\n# 1. 프록시/LB 앞단 응답 코드 확인\ncurl -i https://shop.example.test/api/products\n# 2. 내부 백엔드 개별 헬스체크 직접 확인\ncurl -i http://10.10.20.11:8080/healthz\ncurl -i http://10.10.20.12:8080/healthz",
+    "answer": "L7 LB는 주기적인 헬스체크로 비정상 백엔드를 풀에서 제외하며, 정상 백엔드가 하나도 남지 않았을 때 503 Service Unavailable을 반환합니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9110",
+    "next": [
+      "L7-01"
+    ],
+    "quiz": {
+      "question": "URL 경로(`/api`는 API 서버 풀로, `/static`은 정적 스토리지로)에 따라 백엔드를 다르게 분산하려면 어떤 로드밸런서가 필요한가요?",
+      "choices": [
+        "L2 스위치",
+        "L4 로드밸런서 (TCP 패스스루)",
+        "L7 로드밸런서 / 리버스 프록시 (TLS 종료 및 HTTP 파싱)"
+      ],
+      "answer": 2,
+      "why": "URL 경로와 HTTP 헤더는 L7 정보이므로 TLS를 종료하고 HTTP 요청을 읽을 수 있는 L7 로드밸런서가 필요합니다."
+    },
+    "sim": {
+      "prompt": "L4 LB와 L7 LB의 차이를 올바르게 구분하세요.",
+      "broken": "요구사항: HTTPS 트래픽을 받아 클라이언트 원본 IP를 X-Forwarded-For 헤더에 넣고 /api 경로만 API 서버로 분기",
+      "fields": [
+        {
+          "label": "1) 요구사항을 충족하는 장비 계층",
+          "options": [
+            "L4 로드밸런서 (TCP 패스스루)",
+            "L7 리버스 프록시 / ALB",
+            "L2 액세스 스위치"
+          ],
+          "correct": "L7 리버스 프록시 / ALB"
+        },
+        {
+          "label": "2) 앞단에서 수행해야 하는 필수 처리",
+          "options": [
+            "TLS 종료(Termination) 후 HTTP 헤더 파싱·추가",
+            "ARP 캐시 비우기",
+            "TTL을 1로 설정"
+          ],
+          "correct": "TLS 종료(Termination) 후 HTTP 헤더 파싱·추가"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! HTTP 경로 분기와 X-Forwarded-For 헤더 삽입은 L7 LB에서 TLS를 종료한 뒤 수행합니다.",
+        "bad": "URL 경로와 HTTP 헤더 조작은 L7 LB가 TLS를 종료해야 가능합니다."
+      }
+    }
+  },
+  {
+    "view": "L7-01",
+    "env": "로컬 CLI",
+    "title": "dig +trace로 Root→TLD→권한 네임서버 위임 경로 추적하기",
+    "start": "터미널에서 `dig` 명령을 실행할 수 있습니다.",
+    "task": "`dig +trace example.com A`로 Root(.)에서 .com TLD, 권한 네임서버까지 실제 위임 단계를 따라가 보고, `dig @1.1.1.1`과 응답 TTL을 비교하세요.",
+    "success": "Root → TLD → 권한 서버로 이어지는 NS 위임과 최종 A 레코드·TTL을 구분해 읽을 수 있습니다.",
+    "commands": "# 1. Root -> TLD -> Authoritative 전체 반복 질의 추적\ndig +trace example.com A\n\n# 2. 특정 리졸버(1.1.1.1)에 질의하고 캐시 TTL 감소 관측 (5초 뒤 재실행)\ndig @1.1.1.1 +noall +answer example.com A",
+    "answer": "같은 리졸버에 5초 간격으로 두 번 질의하면 응답의 TTL 숫자가 줄어드는 것을 통해 재귀 DNS 캐시가 동작 중임을 직접 확인할 수 있습니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc1035",
+    "next": [
+      "L7-03"
+    ],
+    "quiz": {
+      "question": "재귀 DNS 서버에 `shop.example.test`를 질의했을 때 `status: NXDOMAIN`이 반환되었습니다. 정확한 의미는 무엇인가요?",
+      "choices": [
+        "DNS 서버의 UDP 53 포트가 방화벽에 막혔습니다.",
+        "해당 도메인 이름의 레코드가 권한 네임서버에 존재하지 않습니다.",
+        "IPv6 주소만 존재한다는 뜻입니다."
+      ],
+      "answer": 1,
+      "why": "NXDOMAIN(RCODE 3)은 DNS 서버와 통신은 성공했으나 해당 도메인 레코드가 존재하지 않는다는 응답입니다."
+    },
+    "sim": {
+      "prompt": "DNS 질의 응답 코드를 올바르게 해석하세요.",
+      "broken": ";; ->>HEADER<<- opcode: QUERY, status: NXDOMAIN, id: 6699\n;; QUESTION SECTION: shop.example.test. IN A",
+      "fields": [
+        {
+          "label": "1) NXDOMAIN(RCODE 3)의 원인",
+          "options": [
+            "권한 네임서버에 해당 도메인 레코드 없음/오타",
+            "TLS 인증서 만료",
+            "TCP 포트 443 닫힘"
+          ],
+          "correct": "권한 네임서버에 해당 도메인 레코드 없음/오타"
+        },
+        {
+          "label": "2) 복구를 위해 확인할 위치",
+          "options": [
+            "권한 DNS 존의 A/CNAME 레코드 등록 상태",
+            "서버의 /etc/fstab 파일",
+            "브라우저 쿠키"
+          ],
+          "correct": "권한 DNS 존의 A/CNAME 레코드 등록 상태"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! NXDOMAIN은 DNS 레코드 누락/오타를 뜻하므로 권한 DNS 영역에 A/CNAME 레코드를 등록해 복구합니다.",
+        "bad": "NXDOMAIN은 해당 도메인 레코드가 DNS에 존재하지 않는다는 오류입니다."
+      }
+    }
+  },
+  {
+    "view": "L7-03",
+    "env": "로컬 CLI",
+    "title": "openssl s_client로 실제 HTTPS 인증서 체인·SNI·만료일 검사하기",
+    "start": "로컬 터미널에 `openssl`이 설치되어 있습니다.",
+    "task": "`openssl s_client -connect example.com:443 -servername example.com`으로 TLS 1.3 협상 버전, 인증서 CN/SAN, 만료일(notAfter), `Verify return code: 0 (ok)`를 확인하세요.",
+    "success": "인증서 체인 깊이(depth=0, 1)와 만료일, 암호군(Cipher), 검증 코드 0을 정확히 판독합니다.",
+    "commands": "# TLS 1.3 핸드셰이크, 인증서 체인, 만료일 한 번에 확인\necho | openssl s_client -connect example.com:443 -servername example.com 2>/dev/null | \\\n  openssl x509 -noout -subject -issuer -dates -ext subjectAltName",
+    "answer": "`-servername`으로 SNI를 정확히 지정해야 멀티 도메인 호스팅 서버에서 올바른 인증서를 검증할 수 있습니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc8446",
+    "next": [
+      "L7-05"
+    ],
+    "quiz": {
+      "question": "하나의 공인 IP(203.0.113.10:443)에서 여러 도메인의 HTTPS 인증서를 구분해 내려 주기 위해 클라이언트가 TLS ClientHello에 담아 보내는 필드는?",
+      "choices": [
+        "SNI (Server Name Indication)",
+        "ARP Target MAC",
+        "IPv4 TTL"
+      ],
+      "answer": 0,
+      "why": "HTTP Host 헤더는 TLS 암호화 안쪽에 있으므로, 암호화 전 ClientHello의 평문 SNI 필드로 대상 도메인을 먼저 알려 주어야 합니다."
+    },
+    "sim": {
+      "prompt": "TLS 인증서 검증 실패 오류를 진단하세요.",
+      "broken": "Verify return code: 10 (certificate has expired)\nnotAfter=Jan  1 00:00:00 2025 GMT",
+      "fields": [
+        {
+          "label": "1) 실패 시 발생하는 TLS 프로토콜 단계",
+          "options": [
+            "TLS 핸드셰이크 도중 Fatal Alert (certificate_expired)로 HTTP 전송 전 중단",
+            "HTTP 200 OK를 받은 뒤 화면만 흐리게 표시",
+            "DNS NXDOMAIN으로 변환"
+          ],
+          "correct": "TLS 핸드셰이크 도중 Fatal Alert (certificate_expired)로 HTTP 전송 전 중단"
+        },
+        {
+          "label": "2) 즉각적인 조치",
+          "options": [
+            "L7 프록시/ALB의 만료 인증서를 새 유효 인증서(fullchain)로 교체·리로드",
+            "방화벽 TCP 443 차단",
+            "MTU 1400 변경"
+          ],
+          "correct": "L7 프록시/ALB의 만료 인증서를 새 유효 인증서(fullchain)로 교체·리로드"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 만료된 인증서는 TLS 핸드셰이크 Alert 단계에서 연결을 끊으므로 프록시 인증서를 갱신·리로드해야 합니다.",
+        "bad": "인증서 만료는 TLS 핸드셰이크 도중 Fatal Alert로 차단되며 프록시 인증서 교체가 필요합니다."
+      }
+    }
+  },
+  {
+    "view": "L7-05",
+    "env": "로컬 CLI",
+    "title": "curl -v로 HTTP/1.1 요청·응답 헤더와 상태코드·Keep-Alive 확인하기",
+    "start": "터미널에서 `curl`로 실제 HTTP/1.1 및 HTTP/2 요청·응답 헤더를 확인할 수 있습니다.",
+    "task": "`curl -v --http1.1 -I https://example.com`으로 요청 라인(`> HEAD / HTTP/1.1`), Host 헤더, 응답 상태코드, Cache-Control/ETag 헤더를 확인하고, 라이브 시뮬레이터 REST 탭에서 `POST /api/orders`(201)와 `GET /api/auth/me`(401)를 호출해 보세요.",
+    "success": "요청 헤더(`>`), 응답 헤더(`<`), 2xx/3xx/4xx/5xx 상태코드 의미를 구분합니다.",
+    "commands": "# 1. HTTP/1.1 요청(>) 및 응답(<) 헤더 원문 보기\ncurl -v --http1.1 -I https://example.com\n\n# 2. 같은 TCP 연결(Keep-Alive)로 2개 URL 연속 재사용 확인\ncurl -v -o /dev/null https://example.com https://example.com 2>&1 | grep -E 'Connected|Re-using'",
+    "answer": "두 번째 요청에서 `Re-using existing connection`이 출력되면 TCP·TLS 핸드셰이크 없이 Keep-Alive 연결을 재사용한 것입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9110",
+    "next": [
+      "L7-07"
+    ],
+    "quiz": {
+      "question": "REST API에서 인증 토큰(Authorization 헤더) 자체가 빠져 신원을 확인할 수 없을 때(미인증)와, 로그인은 되었지만 관리자 권한이 없을 때(인가 실패)의 표준 HTTP 상태코드 쌍은?",
+      "choices": [
+        "401 Unauthorized (미인증) / 403 Forbidden (권한 부족)",
+        "404 Not Found / 500 Internal Server Error",
+        "301 Moved / 304 Not Modified"
+      ],
+      "answer": 0,
+      "why": "401은 인증 정보 누락·만료, 403은 신원은 확인되었으나 접근 권한이 부족함을 뜻합니다."
+    },
+    "sim": {
+      "prompt": "HTTP/1.1 요청과 상태코드를 올바르게 연결하세요.",
+      "broken": "GET /api/auth/me HTTP/1.1\nHost: shop.example.test\n(Authorization 헤더 없음)",
+      "fields": [
+        {
+          "label": "1) 서버가 반환해야 하는 표준 상태코드",
+          "options": [
+            "200 OK",
+            "401 Unauthorized",
+            "504 Gateway Timeout"
+          ],
+          "correct": "401 Unauthorized"
+        },
+        {
+          "label": "2) 정상 인증을 위해 추가할 요청 헤더",
+          "options": [
+            "Authorization: Bearer <token>",
+            "TTL: 64",
+            "EtherType: 0x0800"
+          ],
+          "correct": "Authorization: Bearer <token>"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 토큰 누락 시 401 Unauthorized를 반환하며, Authorization: Bearer 헤더를 포함하면 200 OK로 인증됩니다.",
+        "bad": "인증 누락은 401 Unauthorized이며 Authorization: Bearer 헤더가 필요합니다."
+      }
+    }
+  },
+  {
+    "view": "L7-07",
+    "env": "시뮬레이터",
+    "title": "CORS 차단 재현(장애 6)과 Access-Control-Allow-Origin 해결 실습",
+    "start": "라이브 시뮬레이터의 `장애 6(CORS 차단)`에서 다른 출처(`https://app.other.test`)가 `POST /api/orders`를 호출합니다.",
+    "task": "시뮬레이터에서 `장애 6`을 선택해 응답 패킷은 도착했지만 L7에서 `CORS Blocked`가 뜨는 것을 확인한 뒤, `API 서버 #1`을 클릭해 `CORS Access-Control-Allow-Origin`을 `*`(또는 `https://app.other.test`)로 복구해 201 Created 성공을 검증하세요.",
+    "success": "curl과 브라우저의 CORS 동작 차이와 `Access-Control-Allow-Origin` 헤더의 역할을 직접 확인합니다.",
+    "commands": "# curl로 서버의 CORS Preflight(OPTIONS) 응답 헤더를 직접 점검하는 명령\ncurl -i -X OPTIONS https://example.com \\\n  -H 'Origin: https://app.other.test' \\\n  -H 'Access-Control-Request-Method: POST' \\\n  -H 'Access-Control-Request-Headers: content-type, authorization'",
+    "answer": "CORS 문제는 프론트엔드 코드보다 백엔드(또는 L7 리버스 프록시)의 `OPTIONS` 응답과 `Access-Control-Allow-Origin` 헤더 설정으로 해결합니다.",
+    "docs": "https://developer.mozilla.org/en-US/docs/Web/HTTP/CORS",
+    "next": [
+      "L7-09"
+    ],
+    "quiz": {
+      "question": "브라우저 fetch()에서 쿠키(`credentials: 'include'`)를 함께 보내는 교차 출처 API 요청이 성공하려면 서버의 `Access-Control-Allow-Origin` 헤더는 어떻게 설정해야 하나요?",
+      "choices": [
+        "`*` 와일드카드와 `Access-Control-Allow-Credentials: true`를 함께 쓴다.",
+        "와일드카드 `*`는 금지되므로 정확한 출처(예: `https://app.other.test`)와 `Access-Control-Allow-Credentials: true`를 함께 내려야 한다.",
+        "Origin 헤더를 서버에서 삭제한다."
+      ],
+      "answer": 1,
+      "why": "보안 규격상 인증 정보(쿠키·Authorization credentials)가 포함될 때는 `Access-Control-Allow-Origin: *`가 브라우저에서 거부되며 정확한 출처를 명시해야 합니다."
+    },
+    "sim": {
+      "prompt": "CORS 장애 원인과 해결 위치를 정확히 선택하세요.",
+      "broken": "curl POST /api/orders -> 201 Created 성공\n브라우저(https://app.other.test) fetch -> Access to fetch blocked by CORS policy",
+      "fields": [
+        {
+          "label": "1) 차단 주체",
+          "options": [
+            "L2 스위치",
+            "클라이언트 웹 브라우저의 Same-Origin 보안 엔진",
+            "DNS 서버"
+          ],
+          "correct": "클라이언트 웹 브라우저의 Same-Origin 보안 엔진"
+        },
+        {
+          "label": "2) 서버/프록시에 추가해야 할 핵심 응답 헤더",
+          "options": [
+            "Access-Control-Allow-Origin: https://app.other.test",
+            "Cache-Control: no-store",
+            "Server: nginx"
+          ],
+          "correct": "Access-Control-Allow-Origin: https://app.other.test"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 응답은 도착했지만 브라우저가 차단한 것이므로 서버/프록시에 Access-Control-Allow-Origin 허용 헤더를 추가해 해결합니다.",
+        "bad": "CORS는 브라우저가 강제하며 서버 응답에 Access-Control-Allow-Origin 헤더가 있어야 허용됩니다."
+      }
+    }
+  },
+  {
+    "view": "L7-09",
+    "env": "시뮬레이터",
+    "title": "리버스 프록시 TLS 종료와 X-Forwarded-For 헤더 변화 추적하기",
+    "start": "라이브 시뮬레이터의 표준 웹 경로에서 L7 프록시가 외부 HTTPS를 받아 내부 API 서버로 중계합니다.",
+    "task": "시뮬레이터에서 `proxy → api1` 홉을 선택해 외부 암호문이 평문 HTTP로 복원되고 `X-Forwarded-For: 198.51.100.25`에 DIFF 배지가 붙는지 확인한 뒤, `L7 프록시` 설정에서 `내부 mTLS 재암호화`를 켜서 바이트가 다시 암호문으로 바뀌는 것도 비교하세요.",
+    "success": "TLS Termination 전후 바이트 차이와 X-Forwarded-For 원본 IP 전달 메커니즘을 설명할 수 있습니다.",
+    "commands": "# Nginx 리버스 프록시에서 원본 클라이언트 IP를 백엔드에 안전하게 전달하는 핵심 지시어\n# proxy_set_header Host              $host;\n# proxy_set_header X-Real-IP         $remote_addr;\n# proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;\n# proxy_set_header X-Forwarded-Proto $scheme;",
+    "answer": "리버스 프록시가 새 TCP 연결로 백엔드에 요청을 보내므로, 백엔드는 소켓 IP 대신 프록시가 붙여 준 X-Forwarded-For 헤더로 원본 고객 IP를 기록합니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9110",
+    "next": [
+      "LNX-02"
+    ],
+    "quiz": {
+      "question": "L7 리버스 프록시 뒤에 있는 백엔드 API 서버의 소켓 `remote_addr`를 출력했더니 모든 고객 요청이 전부 `10.10.10.10`으로 똑같이 찍힙니다. 이유는?",
+      "choices": [
+        "L7 프록시가 외부 연결을 종료하고 백엔드로 새 내부 TCP 연결을 열었기 때문에 소켓 출발지 IP가 프록시 IP로 보입니다.",
+        "모든 전 세계 고객이 같은 집 공유기를 쓰고 있기 때문입니다.",
+        "DNS가 10.10.10.10만 반환하기 때문입니다."
+      ],
+      "answer": 0,
+      "why": "L7 리버스 프록시는 연결을 끊고 새로 중계하므로, 백엔드는 프록시가 기록한 X-Forwarded-For/X-Real-IP 헤더를 신뢰 프록시 검증 후 읽어야 합니다."
+    },
+    "sim": {
+      "prompt": "포워드 프록시와 리버스 프록시의 역할을 구분하세요.",
+      "broken": "구성: 인터넷 고객 → [장비 A: 203.0.113.10:443] → 내부 API #1/#2 (10.10.20.11~12:8080)",
+      "fields": [
+        {
+          "label": "1) 장비 A의 정확한 유형",
+          "options": [
+            "포워드 프록시",
+            "리버스 프록시 (서버 앞단 대리·TLS 종료·분산)",
+            "L2 허브"
+          ],
+          "correct": "리버스 프록시 (서버 앞단 대리·TLS 종료·분산)"
+        },
+        {
+          "label": "2) 내부 API에 고객 원본 공인 IP를 알리는 표준 헤더",
+          "options": [
+            "X-Forwarded-For",
+            "Content-Length",
+            "User-Agent"
+          ],
+          "correct": "X-Forwarded-For"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 서버 앞단에서 요청을 받아 TLS 종료와 분산을 수행하는 것은 리버스 프록시이며 X-Forwarded-For로 원본 IP를 넘깁니다.",
+        "bad": "서버 앞단 문지기는 리버스 프록시이며 X-Forwarded-For 헤더로 원본 IP를 전달합니다."
+      }
+    }
+  },
+  {
+    "view": "LNX-02",
+    "env": "로컬 CLI",
+    "title": "iproute2 4대 명령(link·addr·route·neigh) 한 번에 점검하기",
+    "start": "Linux 서버(또는 Docker Ubuntu/Alpine 컨테이너)에서 네트워크 기본 상태를 점검해야 합니다.",
+    "task": "`ip -br link`, `ip -4 -br addr`, `ip route`, `ip neigh` 4개 명령으로 L1/L2/L3 상태를 10초 안에 스캔하는 루틴을 익히세요.",
+    "success": "링크 UP, 할당 IP/CIDR, 기본 게이트웨이, 게이트웨이 ARP 상태를 한 번에 연결해 읽습니다.",
+    "commands": "# Linux 호스트(또는 docker run --rm alpine sh -c '...') 10초 네트워크 건강 검진\nip -br link\nip -4 -br addr\nip route show\nip neigh show",
+    "answer": "네트워크 장애 Linux 서버에 SSH 접속하자마자 이 4줄을 실행하면 L1~L3 설정 오류의 80%가 즉시 드러납니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "LNX-03"
+    ],
+    "quiz": {
+      "question": "Linux 서버에서 특정 원격 IP(`10.20.2.11`)로 보낸 패킷이 정확히 어느 NIC와 게이트웨이로 나가는지 커널에 직접 물어보는 명령은?",
+      "choices": [
+        "ip route get 10.20.2.11",
+        "ip link flush",
+        "chmod +x /etc/hosts"
+      ],
+      "answer": 0,
+      "why": "`ip route get <목적지IP>`는 커널의 LPM 라우팅과 정책 라우팅까지 모두 반영한 최종 출력 인터페이스와 다음 홉을 알려 줍니다."
+    },
+    "sim": {
+      "prompt": "Linux iproute2 출력에서 장애 원인을 고르세요.",
+      "broken": "$ ip -br link\neth0   DOWN   02:aa:bb:00:01:10 <BROADCAST,MULTICAST>\n$ ip route show\n(비어 있음)",
+      "fields": [
+        {
+          "label": "1) 현재 서버가 통신되지 않는 1차 원인",
+          "options": [
+            "eth0 인터페이스가 행정적으로 DOWN 상태임",
+            "HTTP/3 QUIC 미지원",
+            "DNS TTL 만료"
+          ],
+          "correct": "eth0 인터페이스가 행정적으로 DOWN 상태임"
+        },
+        {
+          "label": "2) 인터페이스를 올리는 명령",
+          "options": [
+            "sudo ip link set eth0 up",
+            "dig eth0",
+            "ss -lntp"
+          ],
+          "correct": "sudo ip link set eth0 up"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! `ip link set eth0 up`으로 인터페이스를 활성화해야 IP와 경로가 살아납니다.",
+        "bad": "eth0가 DOWN 상태이므로 `ip link set eth0 up`으로 먼저 링크를 올려야 합니다."
+      }
+    }
+  },
+  {
+    "view": "LNX-03",
+    "env": "로컬 CLI",
+    "title": "Linux ip_forward와 iptables/nftables NAT·필터 규칙 읽기",
+    "start": "Linux 호스트가 라우터·컨테이너 호스트·방화벽 역할을 할 때 커널 포워딩과 netfilter 규칙을 확인합니다.",
+    "task": "`sysctl net.ipv4.ip_forward`와 `iptables -t nat -S` / `nft list ruleset`으로 PREROUTING(DNAT)·FORWARD·POSTROUTING(MASQUERADE) 체인을 판독하세요.",
+    "success": "로컬 수신(INPUT)과 컨테이너/라우터 중계(FORWARD)의 차이와 `ip_forward=1` 필수 조건을 설명할 수 있습니다.",
+    "commands": "# 1. 커널 IP 포워딩 활성화 여부 확인 (라우터·Docker·K8s 노드는 반드시 1)\nsysctl net.ipv4.ip_forward\n\n# 2. filter / nat 테이블 규칙 및 패킷 매칭 카운터(-v) 확인\nsudo iptables -L -n -v --line-numbers\nsudo iptables -t nat -L -n -v\n# 최신 nftables 사용 시\nsudo nft list ruleset",
+    "answer": "`iptables -L -n -v`의 앞쪽 `pkts` 카운터를 보면 어느 규칙(특히 DROP 규칙)에서 실제 패킷이 걸려 숫자가 올라가는지 눈으로 확정할 수 있습니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "LNX-06"
+    ],
+    "quiz": {
+      "question": "Linux 호스트에 Docker나 쿠버네티스 노드를 구성했는데 컨테이너 내부에서 외부 인터넷으로 패킷이 전혀 중계되지 않습니다. 커널 sysctl 중 반드시 `1`이어야 하는 값은?",
+      "choices": [
+        "net.ipv4.ip_forward = 1",
+        "kernel.hostname = 1",
+        "vm.swappiness = 1"
+      ],
+      "answer": 0,
+      "why": "net.ipv4.ip_forward가 0이면 커널이 다른 인터페이스로 넘어가는 패킷(FORWARD 훅)을 모두 폐기합니다."
+    },
+    "sim": {
+      "prompt": "netfilter 5대 훅의 올바른 매칭을 고르세요.",
+      "broken": "작업 1: 외부 203.0.113.10:443 → 내부 10.10.10.10:443 목적지 변환(DNAT)\n작업 2: 내부 컨테이너 172.17.0.2 → 호스트 eth0 IP 출발지 변환(MASQUERADE)",
+      "fields": [
+        {
+          "label": "1) 작업 1(DNAT)이 실행되는 netfilter 훅",
+          "options": [
+            "PREROUTING (라우팅 판정 직전)",
+            "POSTROUTING",
+            "INPUT"
+          ],
+          "correct": "PREROUTING (라우팅 판정 직전)"
+        },
+        {
+          "label": "2) 작업 2(SNAT/MASQUERADE)가 실행되는 netfilter 훅",
+          "options": [
+            "PREROUTING",
+            "POSTROUTING (출력 NIC 송출 직전)",
+            "INPUT"
+          ],
+          "correct": "POSTROUTING (출력 NIC 송출 직전)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 목적지를 바꿔야 라우팅이 가능하므로 DNAT은 PREROUTING, 출력 NIC가 정해진 뒤 출발지를 바꾸는 SNAT은 POSTROUTING에서 실행됩니다.",
+        "bad": "DNAT은 라우팅 전 PREROUTING, SNAT/MASQUERADE는 출력 직전 POSTROUTING입니다."
+      }
+    }
+  },
+  {
+    "view": "LNX-06",
+    "env": "로컬 CLI",
+    "title": "tcpdump BPF 필터로 원하는 호스트·포트 패킷만 정밀 캡처하기",
+    "start": "운영 서버의 수많은 트래픽 중에서 장애 대상 호스트와 포트의 패킷만 안전하게 걸러 관측해야 합니다.",
+    "task": "로컬에서 `sudo tcpdump -i any -nn -c 10 'tcp port 443'`(또는 macOS `en0`)을 실행하고, 출력의 `[S]`, `[S.]`, `[.]`, `[P.]`, `[R]` 플래그 표기를 해석하세요.",
+    "success": "BPF 필터(`host`, `port`, `and`) 작성법과 tcpdump 플래그(`[S]` SYN, `[S.]` SYN-ACK, `[R]` RST)를 읽을 수 있습니다.",
+    "commands": "# 1. 특정 IP와 포트의 상위 20패킷만 이름 해석 없이(-nn) 캡처\nsudo tcpdump -i any -nn -c 20 'host 203.0.113.10 and port 443'\n\n# 2. Wireshark 정밀 분석용 pcap 파일 저장 (최대 500패킷 안전 제한)\nsudo tcpdump -i any -nn -s 0 -c 500 -w /tmp/diag.pcap 'tcp port 443 or udp port 53'",
+    "answer": "tcpdump 출력에서 `.`은 ACK를 뜻하므로 `[S]`는 SYN, `[S.]`는 SYN-ACK, `[P.]`는 PSH-ACK(데이터), `[F.]`는 FIN-ACK, `[R]`은 RST입니다.",
+    "docs": "https://www.kernel.org/doc/html/latest/networking/",
+    "next": [
+      "SEC-04"
+    ],
+    "quiz": {
+      "question": "tcpdump 캡처 출력에 `192.168.1.10.51432 > 203.0.113.10.443: Flags [S]` 직후 `203.0.113.10.443 > 192.168.1.10.51432: Flags [R.]`가 찍혔습니다. 의미는?",
+      "choices": [
+        "TCP 3-Way Handshake가 정상 완료되었습니다.",
+        "클라이언트 SYN에 대해 상대방이 즉시 RST-ACK로 연결을 거절(Connection refused)했습니다.",
+        "DNS 질의가 성공했습니다."
+      ],
+      "answer": 1,
+      "why": "Flags [R.]은 RST+ACK 패킷으로, 포트 미수신 또는 REJECT 방화벽에 의한 즉시 연결 거부를 뜻합니다."
+    },
+    "sim": {
+      "prompt": "장애 진단에 맞는 안전한 tcpdump 옵션을 고르세요.",
+      "broken": "목표: 운영 서버에서 10.10.20.11의 8080 포트 통신만 DNS 역조회 없이 30패킷만 빠르게 확인",
+      "fields": [
+        {
+          "label": "1) DNS 역조회 지연을 막아 주는 필수 플래그",
+          "options": [
+            "-nn (IP와 포트를 숫자로 그대로 출력)",
+            "-A",
+            "-v"
+          ],
+          "correct": "-nn (IP와 포트를 숫자로 그대로 출력)"
+        },
+        {
+          "label": "2) 정확한 BPF 필터 표현식",
+          "options": [
+            "'host 10.10.20.11 and port 8080'",
+            "'ip == 10.10.20.11'",
+            "'grep 8080'"
+          ],
+          "correct": "'host 10.10.20.11 and port 8080'"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! `sudo tcpdump -i any -nn -c 30 'host 10.10.20.11 and port 8080'`가 운영 환경에서 가장 안전하고 빠른 패턴입니다.",
+        "bad": "DNS 지연을 막는 `-nn`과 BPF 문법 `'host 10.10.20.11 and port 8080'`을 사용해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "SEC-04",
+    "env": "시뮬레이터",
+    "title": "클라우드 VPC Public/Private 서브넷 경로 시뮬레이터 검증하기",
+    "start": "라이브 시뮬레이터의 `클라우드 VPC` 프리셋에서 외부 고객이 Public ALB를 거쳐 Private Subnet의 API와 RDS에 접근합니다.",
+    "task": "시뮬레이터에서 토폴로지를 `클라우드 VPC`로 전환하고 요청을 보낸 뒤, IGW의 1:1 NAT(203.0.113.10 → 10.20.1.10), Public ALB → Private API(10.20.2.11:8080), Private API → Private RDS(10.20.2.20:5432) 홉을 순서대로 추적하세요.",
+    "success": "Public과 Private 서브넷을 나누는 라우팅 테이블 기준과 3-Tier VPC 패킷 흐름을 정확히 설명합니다.",
+    "commands": "# AWS CLI로 VPC 서브넷 라우팅 테이블(IGW vs NAT GW) 점검 예시\naws ec2 describe-route-tables --filters Name=vpc-id,Values=vpc-xxxxxxxx \\\n  --query 'RouteTables[].{ID:RouteTableId,Routes:Routes[].{Dst:DestinationCidrBlock,Gw:GatewayId,Nat:NatGatewayId}}'",
+    "answer": "Public 서브넷은 `0.0.0.0/0 → IGW` 경로를, Private 서브넷은 `0.0.0.0/0 → NAT GW` 경로를 가지며, DB는 절대로 Public 서브넷에 두지 않습니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc1918",
+    "next": [
+      "SEC-05"
+    ],
+    "quiz": {
+      "question": "클라우드 VPC에서 어떤 서브넷이 'Public Subnet'이라고 불리는 정확한 기술적 기준은 무엇인가요?",
+      "choices": [
+        "서브넷 이름에 'public'이라는 단어가 들어가 있어야 합니다.",
+        "해당 서브넷에 연결된 라우팅 테이블에 기본 경로(0.0.0.0/0)가 Internet Gateway(IGW)로 향해 있어야 합니다.",
+        "CIDR이 무조건 /16이어야 합니다."
+      ],
+      "answer": 1,
+      "why": "서브넷 이름은 라벨일 뿐이며, 라우팅 테이블의 0.0.0.0/0 대상이 IGW일 때 비로소 인터넷과 직접 양방향 통신하는 Public Subnet이 됩니다."
+    },
+    "sim": {
+      "prompt": "Private Subnet의 API 서버가 외부 보안 패치(apt update)를 내려받기 위한 올바른 구성을 고르세요.",
+      "broken": "상황: Private API(10.20.2.11)는 공인 IP가 없어야 하며 외부에서 직접 접속은 차단하되, 아웃바운드 패키지 설치만 허용",
+      "fields": [
+        {
+          "label": "1) Private 서브넷 라우팅 테이블의 0.0.0.0/0 대상",
+          "options": [
+            "Internet Gateway(IGW) 직접 연결",
+            "Public 서브넷에 배치된 NAT Gateway",
+            "127.0.0.1"
+          ],
+          "correct": "Public 서브넷에 배치된 NAT Gateway"
+        },
+        {
+          "label": "2) NAT Gateway 자체가 배치되어야 하는 서브넷",
+          "options": [
+            "Public Subnet (공인 Elastic IP 필요)",
+            "Private Subnet",
+            "로컬 PC"
+          ],
+          "correct": "Public Subnet (공인 Elastic IP 필요)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! NAT Gateway를 Public Subnet에 두고 Private Subnet의 기본 경로를 NAT Gateway로 연결하면 안전한 아웃바운드 전용 인터넷이 완성됩니다.",
+        "bad": "NAT Gateway는 공인 IP가 필요하므로 Public Subnet에 배치하고, Private Subnet의 0.0.0.0/0을 NAT Gateway로 향하게 합니다."
+      }
+    }
+  },
+  {
+    "view": "SEC-05",
+    "env": "시뮬레이터",
+    "title": "Stateless NACL 임시포트 차단(장애 8) 재현 및 복구 실습",
+    "start": "라이브 시뮬레이터의 `장애 8 (VPC: Stateless NACL 아웃바운드 임시포트 차단)` 시나리오를 실행합니다.",
+    "task": "시뮬레이터에서 `장애 8`을 선택해 SYN은 ALB에 닿았지만 응답(SYN-ACK)이 `alb → nacl` 출구에서 DROP되는 것을 확인한 뒤, `Subnet NACL`을 클릭해 `아웃바운드 임시포트(1024-65535) 허용`을 켜고 HTTP 200으로 복구하세요.",
+    "success": "Stateful Security Group과 Stateless NACL의 동작 차이를 패킷 홉 수준에서 직접 증명합니다.",
+    "commands": "# AWS CLI로 특정 서브넷 NACL 인바운드/아웃바운드 규칙(번호순) 확인\naws ec2 describe-network-acls --filters Name=association.subnet-id,Values=subnet-xxxxxxxx \\\n  --query 'NetworkAcls[].Entries[].{Rule:RuleNumber,Egress:Egress,Action:RuleAction,Port:PortRange,Cidr:CidrBlock}'",
+    "answer": "NACL은 무상태이므로 인바운드 443 허용과 함께 클라이언트의 응답 목적지 포트 범위(1024-65535) 아웃바운드 규칙이 필수입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9293",
+    "next": [
+      "TRB-01"
+    ],
+    "quiz": {
+      "question": "VPC NACL 규칙 100번에 `DENY 198.51.100.25/32`, 규칙 200번에 `ALLOW 0.0.0.0/0`이 설정되어 있습니다. 198.51.100.25에서 온 패킷은 어떻게 처리되나요?",
+      "choices": [
+        "번호가 작은 100번 규칙이 먼저 일치(First Match)해 즉시 차단(DENY)됩니다.",
+        "200번 ALLOW가 더 넓으므로 허용됩니다.",
+        "Security Group이 NACL의 DENY를 무시하고 통과시킵니다."
+      ],
+      "answer": 0,
+      "why": "NACL은 규칙 번호 오름차순으로 평가해 처음 일치하는 규칙을 즉시 적용하고 종료합니다."
+    },
+    "sim": {
+      "prompt": "VPC 보안 장애 원인을 정확히 판별하세요.",
+      "broken": "VPC 구성: Public NACL 인바운드 TCP 443 ALLOW, 아웃바운드 TCP 443 ALLOW (임시포트 미허용)\n증상: 외부 브라우저에서 ALB HTTPS 접속 시 타임아웃",
+      "fields": [
+        {
+          "label": "1) 응답 패킷이 차단되는 정확한 이유",
+          "options": [
+            "서버 응답의 목적지 포트는 443이 아니라 클라이언트의 임시 포트(예: 52410)인데 Stateless NACL 아웃바운드가 443만 열었기 때문",
+            "ALB는 HTTPS를 지원하지 않기 때문",
+            "IGW가 TCP를 지원하지 않기 때문"
+          ],
+          "correct": "서버 응답의 목적지 포트는 443이 아니라 클라이언트의 임시 포트(예: 52410)인데 Stateless NACL 아웃바운드가 443만 열었기 때문"
+        },
+        {
+          "label": "2) 복구 규칙",
+          "options": [
+            "NACL 아웃바운드에 TCP 1024-65535 ALLOW 추가",
+            "DNS A 레코드 삭제",
+            "ALB 인증서 삭제"
+          ],
+          "correct": "NACL 아웃바운드에 TCP 1024-65535 ALLOW 추가"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! Stateless NACL 아웃바운드에 임시 포트 범위(1024-65535)를 열어야 응답 패킷이 클라이언트로 돌아갈 수 있습니다.",
+        "bad": "응답 패킷의 목적지 포트는 클라이언트의 임시 포트(1024-65535)이므로 NACL 아웃바운드에 해당 범위를 허용해야 합니다."
+      }
+    }
+  },
+  {
+    "view": "TRB-01",
+    "env": "로컬 CLI",
+    "title": "60초 원스톱 네트워크 4단계 진단 스크립트 실행하기",
+    "start": "장애 발생 시 이름(DNS) → 경로(L3) → 포트(L4) → 응용(TLS/HTTP)을 순서대로 빠르게 훑는 표준 점검 절차가 필요합니다.",
+    "task": "아래 4단계 원스톱 명령을 `example.com`에 대해 순서대로 실행하며 각 단계가 어느 계층을 증명하는지 연결해 확인하세요.",
+    "success": "4단계 출력만 보고 어느 계층에서 실패했는지 1분 이내에 분류할 수 있습니다.",
+    "commands": "TARGET=example.com\n# 1단계: DNS 이름 해석\ndig +noall +answer $TARGET A\n# 2단계: L3 경로 확인\nip route get $(dig +short $TARGET A | head -n1) 2>/dev/null || route -n get $(dig +short $TARGET A | head -n1)\n# 3단계: L4 TCP 443 연결\nnc -zv -w 3 $TARGET 443\n# 4단계: L6/L7 TLS + HTTP 지연 시간 분해\ncurl -sS -o /dev/null -w \"code=%{http_code} dns=%{time_namelookup}s tcp=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s\\n\" https://$TARGET",
+    "answer": "1→2→3→4 순서대로 처음 실패하는 단계가 곧 장애가 발생한 가장 낮은 근본 계층입니다.",
+    "docs": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview",
+    "next": [
+      "TRB-02"
+    ],
+    "quiz": {
+      "question": "4단계 진단 중 1단계(dig)와 3단계(nc -zv 443)는 모두 성공했는데 4단계(curl https://...)에서 `SSL certificate problem`으로 실패했습니다. 점검할 계층은?",
+      "choices": [
+        "L2 스위치 MAC 테이블",
+        "L6 TLS 인증서(만료·중간 CA 체인·SNI) 점검 — L1~L4는 이미 정상 확정",
+        "라우팅 테이블 LPM"
+      ],
+      "answer": 1,
+      "why": "3단계 TCP 443 연결이 성공했으므로 하위 L1~L4 인프라는 정상이며 L6 TLS 인증서만 집중 점검하면 됩니다."
+    },
+    "sim": {
+      "prompt": "4단계 진단 결과에 따라 가장 먼저 조치할 대상을 고르세요.",
+      "broken": "1) dig shop.example.test -> 203.0.113.10 OK\n2) ping 203.0.113.10 -> 15ms OK\n3) nc -zv 203.0.113.10 443 -> succeeded OK\n4) curl https://shop.example.test -> HTTP 503 Service Unavailable",
+      "fields": [
+        {
+          "label": "1) 정상으로 확정되어 배제할 수 있는 구간",
+          "options": [
+            "DNS, L3 경로, 외부 방화벽 TCP 443, 외부 TLS 핸드셰이크 모두 정상",
+            "아무것도 배제할 수 없음",
+            "DB만 정상"
+          ],
+          "correct": "DNS, L3 경로, 외부 방화벽 TCP 443, 외부 TLS 핸드셰이크 모두 정상"
+        },
+        {
+          "label": "2) 집중 점검할 장애 위치",
+          "options": [
+            "L7 프록시/LB 뒤쪽 백엔드 API 서버 헬스체크 및 프로세스 상태",
+            "클라이언트 PC의 Wi-Fi 공유기",
+            "도메인 DNS 네임서버"
+          ],
+          "correct": "L7 프록시/LB 뒤쪽 백엔드 API 서버 헬스체크 및 프로세스 상태"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! HTTP 503 응답을 받았다는 자체가 앞단 TLS까지 정상이라는 증거이므로 L7 프록시 뒤쪽 백엔드 API만 바로 점검하면 됩니다.",
+        "bad": "HTTP 503은 L7 프록시까지 정상 도달했으나 뒤쪽 정상 백엔드가 없을 때 반환됩니다."
+      }
+    }
+  },
+  {
+    "view": "TRB-02",
+    "env": "시뮬레이터",
+    "title": "DNS NXDOMAIN 장애(장애 1) 교차 진단 및 A 레코드 복구하기",
+    "start": "라이브 시뮬레이터 `장애 1`에서 `shop.example.test`가 NXDOMAIN으로 실패합니다.",
+    "task": "시뮬레이터에서 `장애 1`을 선택해 DNS 응답 패킷의 `RCODE=3 (NXDOMAIN)` 바이트를 확인한 뒤, `재귀 DNS 서버` 장비를 클릭해 A 레코드에 `203.0.113.10`을 다시 넣고 요청을 복구하세요.",
+    "success": "DNS 실패 시 TCP SYN조차 시작되지 않음과 A 레코드 복구 후 6단계 전체가 살아나는 흐름을 확인합니다.",
+    "commands": "# 사내 DNS와 공용 DNS(8.8.8.8) 교차 조회 및 /etc/hosts 잔류 항목 점검\ndig shop.example.test A\ndig @8.8.8.8 shop.example.test A\ngrep -v '^#' /etc/hosts",
+    "answer": "DNS 해석이 실패하면 목적지 IP를 모르므로 L4 TCP 연결 시도 자체가 발생하지 않습니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc1035",
+    "next": [
+      "TRB-03"
+    ],
+    "quiz": {
+      "question": "`dig shop.example.test`는 새 IP(203.0.113.10)를 정확히 돌려주는데 같은 머신의 `curl https://shop.example.test`만 계속 구 IP(198.51.100.99)로 접속합니다. 가장 유력한 원인은?",
+      "choices": [
+        "호스트의 `/etc/hosts` 파일에 옛날 IP가 수동으로 고정되어 있거나 로컬 DNS 캐시 데몬이 구 값을 유지 중입니다.",
+        "L2 스위치가 구 IP를 기억하고 있습니다.",
+        "TCP 체크섬 오류입니다."
+      ],
+      "answer": 0,
+      "why": "`dig`는 `/etc/hosts`를 무시하고 DNS 서버에 직접 묻지만, `curl` 같은 일반 앱은 `/etc/hosts`를 DNS보다 먼저 참조합니다."
+    },
+    "sim": {
+      "prompt": "DNS 장애 교차 조회 결과를 해석하세요.",
+      "broken": "dig shop.example.test (사내 DNS 10.0.0.2) -> SERVFAIL\ndig @8.8.8.8 shop.example.test -> 203.0.113.10 (NOERROR)",
+      "fields": [
+        {
+          "label": "1) 장애 위치 판별",
+          "options": [
+            "사내 DNS 리졸버(10.0.0.2)의 포워딩/네트워크/DNSSEC 설정 문제",
+            "서비스 웹 서버 장애",
+            "권한 도메인 만료"
+          ],
+          "correct": "사내 DNS 리졸버(10.0.0.2)의 포워딩/네트워크/DNSSEC 설정 문제"
+        },
+        {
+          "label": "2) 다음 확인 항목",
+          "options": [
+            "사내 DNS 서버 로그 및 외부 UDP/TCP 53 아웃바운드 방화벽 확인",
+            "PostgreSQL 테이블 재생성",
+            "브라우저 캐시 삭제"
+          ],
+          "correct": "사내 DNS 서버 로그 및 외부 UDP/TCP 53 아웃바운드 방화벽 확인"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 공용 DNS는 정상이므로 권한 도메인은 멀쩡하며 사내 DNS 리졸버와 외부 53 경로를 점검해야 합니다.",
+        "bad": "공용 DNS만 성공했다면 사내 DNS 리졸버 측 장애로 좁혀집니다."
+      }
+    }
+  },
+  {
+    "view": "TRB-03",
+    "env": "시뮬레이터",
+    "title": "방화벽 DROP vs REJECT(장애 2) 비교 및 포트 허용 복구하기",
+    "start": "라이브 시뮬레이터 `장애 2`에서 방화벽이 TCP 443을 차단하고 있습니다.",
+    "task": "시뮬레이터에서 `경계 방화벽`을 클릭해 차단 동작을 `DROP`(타임아웃)에서 `REJECT`(즉시 TCP RST)로 바꿔 패킷 차이를 비교한 뒤, `TCP 443 허용`을 켜서 HTTP 200으로 복구하세요.",
+    "success": "DROP(무응답 타임아웃)과 REJECT(TCP RST 즉시 거부)의 차이를 패킷 타임라인과 Hex Dump에서 확인합니다.",
+    "commands": "# 서버 측에서 SYN 도착 및 RST 응답 여부를 즉시 확정하는 tcpdump 명령\nsudo tcpdump -i any -nn 'tcp port 443 and (tcp[tcpflags] & (tcp-syn|tcp-rst) != 0)'",
+    "answer": "SYN만 보이고 아무 응답이 없으면 DROP, SYN 바로 뒤에 RST가 찍히면 포트 미수신 또는 REJECT입니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9293",
+    "next": [
+      "TRB-04"
+    ],
+    "quiz": {
+      "question": "웹 서버 호스트에서 `tcpdump -nn 'tcp port 443'`를 켜고 클라이언트가 접속했는데, 서버 tcpdump에 패킷이 단 1개도 찍히지 않았습니다. 결론은?",
+      "choices": [
+        "웹 서버 프로세스 설정 오류입니다.",
+        "패킷이 서버 NIC에 도착하기도 전에 앞단 방화벽·Security Group·라우터에서 차단되거나 다른 경로로 빠졌습니다.",
+        "HTTP 응답 헤더 오타입니다."
+      ],
+      "answer": 1,
+      "why": "서버 NIC tcpdump에 SYN이 보이지 않는다면 서버 내부 문제가 아니라 앞단 네트워크·방화벽 구간에 원인이 있습니다."
+    },
+    "sim": {
+      "prompt": "서버 tcpdump 결과로 장애 지점을 확정하세요.",
+      "broken": "클라이언트: nc -zv 203.0.113.10 443 -> Connection refused\n서버 tcpdump: client.51432 > server.443 Flags [S] / server.443 > client.51432 Flags [R.]",
+      "fields": [
+        {
+          "label": "1) 앞단 방화벽·라우팅 상태 판정",
+          "options": [
+            "방화벽과 라우팅은 정상 통과 (서버까지 SYN 도착 확인)",
+            "방화벽이 DROP 중",
+            "DNS 실패"
+          ],
+          "correct": "방화벽과 라우팅은 정상 통과 (서버까지 SYN 도착 확인)"
+        },
+        {
+          "label": "2) 서버에서 바로 실행할 다음 명령",
+          "options": [
+            "ss -lntp | grep 443 및 웹 프록시 서비스 상태(systemctl status) 점검",
+            "ip neigh flush",
+            "traceroute 8.8.8.8"
+          ],
+          "correct": "ss -lntp | grep 443 및 웹 프록시 서비스 상태(systemctl status) 점검"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! SYN이 서버에 닿고 서버 커널이 RST를 보냈으므로 서버 측 프로세스·포트 바인딩만 복구하면 됩니다.",
+        "bad": "SYN 도착 + RST 응답은 네트워크 정상, 대상 서버 포트 미수신 확정입니다."
+      }
+    }
+  },
+  {
+    "view": "TRB-04",
+    "env": "시뮬레이터",
+    "title": "TLS 인증서 만료(장애 5) Alert 45 확인 및 인증서 복구하기",
+    "start": "라이브 시뮬레이터 `장애 5`에서 L7 프록시의 TLS 인증서가 만료되어 연결이 중단됩니다.",
+    "task": "시뮬레이터에서 `장애 5`를 실행해 TLS Alert 홉의 Hex Dump(`15 03 03 00 02 02 2d`)를 확인한 뒤, `L7 프록시`를 클릭해 `TLS 인증서 유효`를 켜고 정상 HTTP 200으로 복구하세요.",
+    "success": "TLS 인증서 오류 시 HTTP 요청이 아예 전송되지 않으며, 인증서 복구 즉시 암호화 통신이 재개됨을 확인합니다.",
+    "commands": "# 인증서 체인 누락 및 만료일 확인 명령\nopenssl s_client -connect shop.example.test:443 -servername shop.example.test </dev/null 2>&1 | \\\n  grep -E 'depth=|Verify return code|notAfter'",
+    "answer": "`Verify return code: 0 (ok)`가 나와야 브라우저뿐 아니라 curl, Java, Go, Python 백엔드 클라이언트에서도 모두 신뢰합니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc8446",
+    "next": [
+      "TRB-05"
+    ],
+    "quiz": {
+      "question": "웹 브라우저에서는 자물쇠가 정상인데 Linux 서버의 `curl`과 Go 백엔드 호출에서만 `x509: certificate signed by unknown authority`가 발생합니다. 가장 흔한 원인은?",
+      "choices": [
+        "서버가 리프 인증서만 설정하고 중간 CA 인증서(fullchain.pem)를 빠뜨려 체인이 끊어졌습니다.",
+        "Go 언어는 HTTPS를 지원하지 않습니다.",
+        "IPv4 TTL이 64라서 발생합니다."
+      ],
+      "answer": 0,
+      "why": "브라우저는 AIA 다운로드나 캐시로 중간 CA를 보완하지만 CLI·런타임은 서버가 fullchain을 내려 주지 않으면 검증 실패로 처리합니다."
+    },
+    "sim": {
+      "prompt": "openssl 검증 결과에 맞는 해결책을 선택하세요.",
+      "broken": "depth=0 CN = shop.example.test\nverify error:num=21:unable to verify the first certificate",
+      "fields": [
+        {
+          "label": "1) 오류의 가장 유력한 원인",
+          "options": [
+            "서버 설정에 중간 CA 인증서 체인이 빠져 있음 (cert.pem 대신 fullchain.pem 필요)",
+            "방화벽 443 차단",
+            "백엔드 API 503"
+          ],
+          "correct": "서버 설정에 중간 CA 인증서 체인이 빠져 있음 (cert.pem 대신 fullchain.pem 필요)"
+        },
+        {
+          "label": "2) 복구 후 확인해야 할 정상 코드",
+          "options": [
+            "Verify return code: 0 (ok)",
+            "HTTP 502",
+            "NXDOMAIN"
+          ],
+          "correct": "Verify return code: 0 (ok)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 중간 CA가 포함된 fullchain.pem으로 교체 후 Verify return code: 0 (ok)를 확인하면 해결됩니다.",
+        "bad": "unable to verify the first certificate는 중간 CA 체인 누락의 대표 증상입니다."
+      }
+    }
+  },
+  {
+    "view": "TRB-05",
+    "env": "시뮬레이터",
+    "title": "502 · 503 · 504 프록시 장애 판별 및 백엔드 복구하기",
+    "start": "라이브 시뮬레이터 `장애 4`에서 L7 프록시가 503을 반환하는 상황과 502/504의 차이를 실습합니다.",
+    "task": "시뮬레이터에서 `장애 4`를 실행해 L7 프록시가 백엔드 호출 없이 즉시 503을 반환함을 확인하고, `API 서버 #1`을 정상 복구해 200 OK를 회복한 뒤, 아래 502/503/504 진단 퀴즈를 완료하세요.",
+    "success": "502(업스트림 즉시 실패/RST), 503(정상 백엔드 0대), 504(업스트림 처리 시간 초과)의 진단 포인트를 구분합니다.",
+    "commands": "# 프록시 오류 로그와 업스트림 직접 호출 비교\n# 1. Nginx/ALB 오류 로그에서 'upstream timed out'(504) vs 'Connection refused'(502) 구분\ngrep -E 'upstream|502|503|504' /var/log/nginx/error.log | tail -n 20\n# 2. 프록시 우회 후 백엔드 직접 호출로 응답 시간 확인\ncurl -i --max-time 5 http://10.10.20.11:8080/api/products",
+    "answer": "프록시 에러 로그 한 줄만 봐도 502(연결 거절·예기치 않은 종료)인지 504(응답 시간 초과)인지 즉시 판별됩니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc9110",
+    "next": [
+      "L0-01"
+    ],
+    "quiz": {
+      "question": "사용자가 주문 검색 API를 호출한 뒤 정확히 60초를 기다리다가 `HTTP 504 Gateway Timeout`을 받았습니다. 가장 유력한 원인과 첫 확인 대상은?",
+      "choices": [
+        "DNS 레코드가 삭제되었습니다.",
+        "프록시와 백엔드 연결은 되었으나 느린 DB 쿼리·락 대기 때문에 프록시 read_timeout(60초)을 넘겼습니다. 백엔드 슬로우 쿼리·스레드 덤프를 점검합니다.",
+        "클라이언트 MAC 주소가 중복되었습니다."
+      ],
+      "answer": 1,
+      "why": "정확히 60초(프록시 기본 타임아웃) 뒤 504가 뜬다면 백엔드 앱 또는 DB의 처리 지연을 점검해야 합니다."
+    },
+    "sim": {
+      "prompt": "간헐적 502 Bad Gateway의 실무 원인을 진단하세요.",
+      "broken": "프록시(ALB): Idle Timeout = 60초\n백엔드(Node.js/Tomcat): Keep-Alive Timeout = 5초\n증상: 트래픽이 드문 시간에 간헐적으로 HTTP 502 발생",
+      "fields": [
+        {
+          "label": "1) 간헐적 502의 원인",
+          "options": [
+            "백엔드가 5초 만에 유휴 연결을 닫는 순간 프록시가 그 소켓을 재사용해 요청을 보내는 Keep-Alive 레이스 컨디션",
+            "DNS TTL 만료",
+            "MTU 1500 초과"
+          ],
+          "correct": "백엔드가 5초 만에 유휴 연결을 닫는 순간 프록시가 그 소켓을 재사용해 요청을 보내는 Keep-Alive 레이스 컨디션"
+        },
+        {
+          "label": "2) 올바른 해결 설정",
+          "options": [
+            "백엔드 Keep-Alive Timeout을 프록시 Idle Timeout보다 길게(예: 65초) 설정",
+            "백엔드 Keep-Alive를 1초로 더 줄임",
+            "방화벽 443 차단"
+          ],
+          "correct": "백엔드 Keep-Alive Timeout을 프록시 Idle Timeout보다 길게(예: 65초) 설정"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! 앞단 LB/프록시가 먼저 유휴 연결을 정리하도록 백엔드 Keep-Alive Timeout을 항상 프록시보다 약간 길게(예: 65초) 설정합니다.",
+        "bad": "백엔드 Keep-Alive가 프록시보다 짧으면 연결 종료와 재사용이 겹쳐 간헐적 502가 발생합니다."
       }
     }
   }

@@ -1,0 +1,718 @@
+[
+  {
+    "id": "L7-01",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "동작 흐름",
+    "title": "DNS 계층 구조와 재귀·반복 질의(Root→TLD→Auth)",
+    "summary": "클라이언트가 재귀 리졸버에 1번 요청하면, 리졸버가 Root → TLD(.test/.com) → 권한(Authoritative) 네임서버를 차례로 조회해 IP를 받아 캐시하는 과정입니다.",
+    "typ": "sequence",
+    "simPreset": "dns-nxdomain",
+    "refs": "RFC1035",
+    "docsKeyword": "RFC 1035 DNS / Recursive vs Iterative query / Root TLD Authoritative",
+    "participants": [
+      "클라이언트 PC",
+      "재귀 DNS 리졸버 (198.51.100.53)",
+      "Root DNS (.)",
+      "TLD DNS (.test)",
+      "권한 네임서버 (example.test)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "재귀 질의: shop.example.test A? (UDP :53)"
+      ],
+      [
+        1,
+        2,
+        "반복 질의 #1: .test TLD 서버 주소 요청"
+      ],
+      [
+        2,
+        1,
+        "위임 응답: .test TLD NS 주소 반환"
+      ],
+      [
+        1,
+        3,
+        "반복 질의 #2: example.test 권한 서버 주소 요청"
+      ],
+      [
+        3,
+        1,
+        "위임 응답: example.test 권한 NS 반환"
+      ],
+      [
+        1,
+        4,
+        "반복 질의 #3: shop.example.test A 레코드 요청"
+      ],
+      [
+        4,
+        1,
+        "최종 응답: 203.0.113.10 (TTL 300초)"
+      ],
+      [
+        1,
+        0,
+        "캐시 저장 후 PC에 203.0.113.10 반환"
+      ]
+    ],
+    "stateRows": [
+      "PC가 OS 캐시 미스 후 재귀 DNS(198.51.100.53)에 최종 답을 부탁(RD=1)",
+      "재귀 DNS가 캐시에 없어 최상위 Root(.) 네임서버에 반복 질의 시작",
+      "Root가 최종 IP 대신 .test TLD 네임서버 주소를 안내(Referral)",
+      "재귀 DNS가 .test TLD 서버에 example.test 권한 서버를 질의",
+      "TLD 서버가 example.test 도메인의 권한 네임서버 주소를 반환",
+      "재귀 DNS가 권한 네임서버에 shop.example.test의 실제 A 레코드 조회",
+      "권한 네임서버가 203.0.113.10과 TTL 300초(없으면 NXDOMAIN)를 응답",
+      "재귀 DNS가 300초 동안 캐시하고 PC에 IP를 돌려줌"
+    ],
+    "chapter": "전 세계 수억 개의 도메인을 단 하나의 중앙 서버가 다 보관할 수 없으므로 DNS는 역트리 계층 위임 구조로 분산되어 있습니다.\n\n#### 동작과 관계\nPC는 `/etc/resolv.conf`에 설정된 재귀 DNS(ISP 또는 1.1.1.1/8.8.8.8)에 딱 한 번 재귀 질의(Recursive)를 보내고 최종 답만 기다립니다. 캐시에 없으면 재귀 DNS가 대신 Root → TLD → 권한(Authoritative) 서버를 순서대로 돌며 반복 질의(Iterative)를 수행해 IP를 찾아내고 TTL 기간 동안 캐시합니다.\n\n#### 핵심 구분\n레코드가 존재하지 않는다는 응답(`NXDOMAIN`) 역시 Negative Cache TTL 동안 캐시되므로, DNS 레코드를 뒤늦게 추가해도 캐시가 만료될 때까지 잠시 오류가 남을 수 있습니다.",
+    "related": [
+      "L7-02",
+      "TRB-02",
+      "L0-02"
+    ]
+  },
+  {
+    "id": "L7-02",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "레코드 체계",
+    "title": "DNS 레코드(A·AAAA·CNAME·NS·MX·TXT)와 TTL 캐시",
+    "summary": "실무 도메인 운영과 클라우드 배포에서 매일 마주치는 6대 DNS 레코드 유형의 역할과, IP 변경 시 무중단 전환을 위한 TTL 전략을 정리합니다.",
+    "typ": "graph",
+    "refs": "RFC1035",
+    "docsKeyword": "DNS A / AAAA / CNAME / NS / MX / TXT / TTL propagation",
+    "groups": [
+      {
+        "id": "g-addr",
+        "label": "주소 매핑 레코드",
+        "nodes": [
+          "dns_a",
+          "dns_aaaa",
+          "dns_cname"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-ctrl",
+        "label": "위임·메일·검증 레코드",
+        "nodes": [
+          "dns_ns",
+          "dns_mx",
+          "dns_txt"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "dns_a",
+      "dns_aaaa",
+      "dns_cname",
+      "dns_ns",
+      "dns_mx",
+      "dns_txt"
+    ],
+    "edges": [
+      [
+        "dns_cname",
+        "dns_a",
+        "별칭 → 정식 도메인 A 재조회"
+      ],
+      [
+        "dns_cname",
+        "dns_aaaa",
+        "별칭 → IPv6 AAAA 재조회"
+      ],
+      [
+        "dns_ns",
+        "dns_a",
+        "도메인 영역의 권한 네임서버 지정"
+      ],
+      [
+        "dns_mx",
+        "dns_a",
+        "메일 서버 호스트명 지정"
+      ],
+      [
+        "dns_txt",
+        "dns_mx",
+        "SPF·DKIM·도메인 소유권 검증"
+      ]
+    ],
+    "chapter": "DNS는 단순히 도메인을 IPv4로 바꾸는 기능(A 레코드) 외에도 별칭, IPv6, 메일 라우팅, 보안 인증에 필요한 다양한 레코드를 담습니다.\n\n#### 동작과 관계\n`A`는 IPv4, `AAAA`는 IPv6 주소에 직접 매핑하고, `CNAME`은 한 도메인을 다른 정식 도메인(예: AWS ALB/CloudFront 주소)의 별칭으로 연결합니다. `NS`는 해당 존의 권한 서버를 위임하고, `MX`는 이메일 수신 서버를, `TXT`는 Let's Encrypt 인증서 소유권 확인과 SPF/DKIM 메일 보안 정책을 기록합니다.\n\n#### 핵심 구분\n도메인 최상단(Zone Apex, 예: `example.test`)에는 표준상 `CNAME`을 둘 수 없어 클라우드 DNS의 `ALIAS`/`ANAME` 레코드를 사용합니다. 또한 서버 이전 24시간 전에 TTL을 3600초에서 60초로 미리 낮춰 두어야 전환 시 구 IP 캐시 잔류를 최소화할 수 있습니다.",
+    "conceptCheck": {
+      "q": "운영 중인 서비스의 공인 IP를 새 클라우드 LB IP로 교체할 계획입니다. 전환 시 구 IP에 오래 머무르는 사용자를 줄이기 위해 사전에 해야 할 가장 올바른 DNS 작업은?",
+      "c": [
+        "교체 하루 전에 A 레코드의 TTL을 60초 등으로 미리 낮춰 두었다가 전환합니다.",
+        "A 레코드의 TTL을 86400초(24시간)로 미리 높여 둡니다.",
+        "NS 레코드를 삭제합니다."
+      ],
+      "a": 0,
+      "why": "전 세계 재귀 DNS 캐시가 이전 TTL 만료까지 구 IP를 기억하므로, 전환 전에 미리 TTL을 짧게 줄여 두어야 새 IP가 빠르게 전파됩니다."
+    },
+    "related": [
+      "L7-01",
+      "L3-08",
+      "TRB-02"
+    ]
+  },
+  {
+    "id": "L7-03",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "동작 흐름",
+    "title": "TLS 1.3 핸드셰이크, SNI, PKI 인증서 체인 검증",
+    "summary": "1 RTT 만에 암호 키 교환(ECDHE)과 서버 신원 검증(SNI·인증서 체인·만료일)을 완료하는 TLS 1.3 핸드셰이크 과정입니다.",
+    "typ": "sequence",
+    "simPreset": "tls-expired",
+    "refs": "RFC8446",
+    "docsKeyword": "RFC 8446 TLS 1.3 / SNI / ECDHE / PKI Certificate Chain",
+    "participants": [
+      "클라이언트 (Root CA 내장)",
+      "L7 프록시 / 서버 (인증서 보유)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "ClientHello (TLS 1.3, SNI=shop.example.test, KeyShare 공개값)"
+      ],
+      [
+        1,
+        0,
+        "ServerHello (KeyShare) + EncryptedExtensions + Certificate + CertVerify + Finished"
+      ],
+      [
+        0,
+        0,
+        "인증서 체인(Root CA 서명)·도메인(SAN)·만료일 검증 (실패 시 Alert 45)"
+      ],
+      [
+        0,
+        1,
+        "Client Finished + 암호화된 HTTPS 요청 즉시 송신 (1-RTT 완료)"
+      ]
+    ],
+    "stateRows": [
+      "클라이언트가 평문 SNI 도메인과 ECDHE 키 공유값을 ClientHello로 전송",
+      "서버가 SNI에 맞는 인증서·개인키 서명(CertVerify)·Finished를 한 번에 회신",
+      "클라이언트가 OS/브라우저 내장 Root CA로 서명 체인·SAN 일치·만료일을 검증",
+      "검증 통과 시 대칭 AEAD 세션 키로 암호화된 HTTP 요청을 즉시 전송"
+    ],
+    "chapter": "HTTPS의 핵심인 TLS 1.3은 기존 TLS 1.2의 2-RTT 핸드셰이크를 1-RTT로 단축하고, 전방향 비밀성(Forward Secrecy)이 없는 취약 암호군을 완전히 제거했습니다.\n\n#### 동작과 관계\n하나의 서버 IP(203.0.113.10:443)가 여러 도메인의 인증서를 호스팅할 때, 클라이언트가 `ClientHello`의 **SNI(Server Name Indication)** 필드에 `shop.example.test`를 적어 보내야 서버가 올바른 인증서를 골라 내려 줍니다. 클라이언트는 서버가 보낸 리프 인증서 → 중간 CA → 내장 Root CA 서명 체인과 SAN 도메인 일치, 현재 시각 기준 유효 기간을 모두 통과해야 통신을 진행합니다.\n\n#### 핵심 구분\n인증서 만료, SAN 도메인 불일치, 중간 CA 체인 누락이 발생하면 HTTP 요청이 서버에 닿기도 전에 `TLS Alert`(x509 오류)로 연결이 중단됩니다. 시뮬레이터 `장애 5(TLS 인증서 만료)`에서 실제 `0x15 0x03 0x03 ... 02 2d` Alert 바이트를 확인할 수 있습니다.",
+    "related": [
+      "L7-04",
+      "TRB-04",
+      "SEC-03"
+    ]
+  },
+  {
+    "id": "L7-04",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "패킷 구조",
+    "title": "TLS 레코드 암호화와 L7 프록시 TLS Termination",
+    "summary": "외부 인터넷 구간에서 HTTP가 TLS Application Data 암호문으로 보호되는 레코드 구조와, L7 프록시에서 암호화를 종료(Termination)하는 경계입니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC8446 RFC9110",
+    "docsKeyword": "TLS Record Layer 0x17 / AEAD / TLS Termination vs Passthrough",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L6",
+        "title": "외부 구간: TLS 1.3 Record (5B 헤더 + AEAD 암호문 + 16B 인증 태그)",
+        "tone": "purple",
+        "fields": [
+          {
+            "id": "rec_type",
+            "name": "ContentType",
+            "size": "1B",
+            "sample": "0x17 (AppData)",
+            "ko": "0x16은 핸드셰이크, 0x17은 암호화된 애플리케이션 데이터, 0x15는 오류 Alert입니다."
+          },
+          {
+            "id": "rec_ver",
+            "name": "Legacy Version",
+            "size": "2B",
+            "sample": "0x0303",
+            "ko": "중간 구형 장비 호환성을 위해 TLS 1.3 레코드 헤더도 외형상 0x0303(TLS 1.2 표기)을 유지합니다."
+          },
+          {
+            "id": "rec_len",
+            "name": "Length",
+            "size": "2B",
+            "sample": "0x0058 (88B)",
+            "ko": "뒤따르는 암호화 페이로드의 바이트 길이입니다."
+          },
+          {
+            "id": "rec_aead",
+            "name": "AEAD Ciphertext + Tag",
+            "size": "가변",
+            "sample": "AES-GCM / ChaCha20",
+            "ko": "HTTP 요청 라인·쿠키·Authorization 토큰·JSON 본문 전체가 암호화되어 중간 라우터나 패킷 스니퍼가 읽거나 변조할 수 없습니다."
+          }
+        ]
+      },
+      {
+        "code": "L7",
+        "title": "L7 프록시 TLS 종료 이후 내부 구간 (평문 HTTP 또는 내부 mTLS 재암호화)",
+        "tone": "green",
+        "fields": [
+          {
+            "id": "int_http",
+            "name": "복원된 HTTP 요청",
+            "size": "가변",
+            "sample": "GET /api/products HTTP/1.1",
+            "ko": "L7 프록시가 외부 TLS를 종료하면 경로(/api)와 헤더를 읽어 라우팅·WAF 검사를 수행합니다."
+          },
+          {
+            "id": "int_xff",
+            "name": "X-Forwarded-For",
+            "size": "가변",
+            "sample": "198.51.100.25",
+            "ko": "프록시가 내부 API로 새 연결을 열 때 원본 클라이언트 IP를 보존하기 위해 헤더에 추가합니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "HTTPS를 켠다고 해서 DNS 질의 도메인이나 IP 주소까지 암호화되는 것은 아니며, 정확히 **L4 TCP 페이로드 안쪽(L7 HTTP 전체)**이 TLS 레코드로 암호화됩니다.\n\n#### 동작과 관계\n외부 구간에서는 클라이언트와 L7 프록시만 아는 대칭 세션 키(AES-256-GCM 등)로 HTTP 전체를 암호화해 전송합니다. L7 프록시에서 TLS를 종료(Termination)하면 인증서 갱신을 한 곳에 집중하고 URL 기반 라우팅·캐싱·WAF 검사를 수행할 수 있습니다. 보안 규제가 강한 환경에서는 프록시와 내부 API 사이를 별도 mTLS로 재암호화(Re-encryption)합니다.\n\n#### 핵심 구분\n라이브 시뮬레이터의 외부 홉(`nat → inet`)에서는 Hex Dump에 HTTP 글자가 전혀 보이지 않지만 `TLS 세션 키로 복호화(SSLKEYLOG)`를 켜면 평문이 나타나며, 내부 홉(`proxy → api1`)에서는 프록시의 `내부 mTLS` 체크 여부에 따라 바이트가 즉시 달라집니다.",
+    "conceptCheck": {
+      "q": "HTTPS 통신 중 중간 ISP 라우터나 공용 Wi-Fi 도청자가 패킷을 캡처했을 때 볼 수 있는 정보와 볼 수 없는 정보의 구분으로 옳은 것은?",
+      "c": [
+        "URL 세부 경로(`/api/orders`), 쿠키, Authorization 헤더는 볼 수 없고, 목적지 IP·포트와 ClientHello의 평문 SNI 도메인은 볼 수 있습니다.",
+        "HTTP JSON 바디까지 모두 평문으로 볼 수 있습니다.",
+        "IP 주소와 TCP 포트 번호도 모두 암호화되어 라우터가 읽지 못합니다."
+      ],
+      "a": 0,
+      "why": "L3 IP·L4 포트는 라우팅을 위해 평문이어야 하고, L7 HTTP 경로·헤더·본문은 TLS AEAD로 암호화되어 중간 장비가 읽을 수 없습니다."
+    },
+    "related": [
+      "L7-03",
+      "L7-09",
+      "SEC-03"
+    ]
+  },
+  {
+    "id": "L7-05",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "패킷 구조",
+    "title": "HTTP/1.1 요청·응답 구조, 메서드, 상태코드, Keep-Alive",
+    "summary": "텍스트 기반 HTTP/1.1 요청·응답 메시지의 Start Line, 필수 헤더(Host·Content-Length), 상태코드 계열(2xx/3xx/4xx/5xx), Keep-Alive 재사용 구조입니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC9110 MDN_HTTP",
+    "docsKeyword": "RFC 9110 HTTP Semantics / Methods / Status codes / Keep-Alive",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L7",
+        "title": "HTTP/1.1 요청 메시지 (CRLF \\r\\n 구분)",
+        "tone": "blue",
+        "fields": [
+          {
+            "id": "h_req_line",
+            "name": "Request Line",
+            "size": "줄 1",
+            "sample": "POST /api/orders HTTP/1.1",
+            "ko": "메서드(GET 안전·멱등 / PUT·DELETE 멱등 / POST 생성), 경로, 버전을 지정합니다."
+          },
+          {
+            "id": "h_host",
+            "name": "Host 헤더 (필수)",
+            "size": "헤더",
+            "sample": "Host: shop.example.test",
+            "ko": "같은 IP의 가상 호스트 중 어느 도메인인지 구분하는 HTTP/1.1 필수 헤더입니다."
+          },
+          {
+            "id": "h_meta",
+            "name": "Auth · Content-Type",
+            "size": "헤더",
+            "sample": "Authorization: Bearer ...",
+            "ko": "인증 토큰, 본문 MIME 타입(application/json), 길이(Content-Length)를 전달합니다."
+          },
+          {
+            "id": "h_body",
+            "name": "Request Body",
+            "size": "본문",
+            "sample": "{\"productId\":\"k8s-book\"}",
+            "ko": "빈 줄(\\r\\n\\r\\n) 뒤에 이어지는 실제 전송 페이로드입니다."
+          }
+        ]
+      },
+      {
+        "code": "L7",
+        "title": "HTTP/1.1 응답 메시지 (상태코드 5대 계열)",
+        "tone": "green",
+        "fields": [
+          {
+            "id": "h_res_line",
+            "name": "Status Line",
+            "size": "줄 1",
+            "sample": "HTTP/1.1 201 Created",
+            "ko": "2xx 성공, 3xx 리다이렉트, 4xx 클라이언트 오류(401 인증/403 권한/404 없음), 5xx 서버·게이트웨이 오류(502/503/504)입니다."
+          },
+          {
+            "id": "h_res_hdr",
+            "name": "Response Headers",
+            "size": "헤더",
+            "sample": "Cache-Control · Set-Cookie",
+            "ko": "캐시 수명, 쿠키 설정, CORS 허용, Content-Type 메타정보를 내려 줍니다."
+          },
+          {
+            "id": "h_res_body",
+            "name": "Response Body",
+            "size": "본문",
+            "sample": "{\"orderId\":\"ORD-2026\"}",
+            "ko": "브라우저나 API 클라이언트가 파싱해 화면에 그리는 결과 본문입니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "HTTP는 클라이언트가 요청(Request)을 보내고 서버가 상태코드와 본문(Response)을 돌려주는 무상태(Stateless) 응용 프로토콜입니다.\n\n#### 동작과 관계\nHTTP/1.1은 기본적으로 `Connection: keep-alive`를 사용해 한 번 맺은 TCP·TLS 연결 위에서 여러 요청을 연달아 재사용합니다. REST API 설계에서는 메서드의 안전성·멱등성(GET 조회, POST 생성, PUT 전체 교체, DELETE 삭제)과 상태코드(401 미인증 vs 403 권한 부족, 502 업스트림 불량 vs 504 타임아웃)를 정확히 구분해야 재시도 정책과 장애 대응이 꼬이지 않습니다.\n\n#### 핵심 구분\nHTTP/1.1은 하나의 TCP 연결에서 앞선 응답이 끝나야 다음 응답을 받을 수 있는 HTTP Head-of-Line(HOL) 블로킹이 있어, 브라우저는 같은 도메인에 보통 최대 6개의 TCP 연결을 병렬로 열어 보완합니다.",
+    "related": [
+      "L7-06",
+      "L7-07",
+      "L7-08"
+    ]
+  },
+  {
+    "id": "L7-06",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "프로토콜 진화",
+    "title": "HTTP/2 멀티플렉싱 vs HTTP/3(QUIC) HOL 블로킹 해결",
+    "summary": "단일 TCP 연결에 바이너리 프레임을 섞어 보내는 HTTP/2와, UDP 위 QUIC으로 TCP 패킷 손실 HOL 블로킹까지 없앤 HTTP/3의 진화 비교입니다.",
+    "typ": "graph",
+    "refs": "RFC9110 RFC8446",
+    "docsKeyword": "HTTP/2 Multiplexing HPACK / HTTP/3 QUIC UDP 443 / HOL Blocking",
+    "groups": [
+      {
+        "id": "g-h1",
+        "label": "HTTP/1.1 (TCP × 6)",
+        "nodes": [
+          "http11"
+        ],
+        "tone": "slate"
+      },
+      {
+        "id": "g-h2",
+        "label": "HTTP/2 (단일 TCP + 스트림)",
+        "nodes": [
+          "http2",
+          "tcp_hol"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-h3",
+        "label": "HTTP/3 (UDP + QUIC + TLS 1.3)",
+        "nodes": [
+          "http3",
+          "quic_benefit"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "http11",
+      "http2",
+      "tcp_hol",
+      "http3",
+      "quic_benefit"
+    ],
+    "edges": [
+      [
+        "http11",
+        "http2",
+        "바이너리 프레이밍·헤더 압축(HPACK)·멀티플렉싱"
+      ],
+      [
+        "http2",
+        "tcp_hol",
+        "단일 TCP 패킷 1개 유실 시 전 스트림 일시 정지"
+      ],
+      [
+        "http2",
+        "http3",
+        "전송 계층을 TCP → UDP 위 QUIC으로 교체"
+      ],
+      [
+        "http3",
+        "quic_benefit",
+        "스트림 독립 재전송 · 0-RTT/1-RTT · Wi-Fi↔5G 연결 유지"
+      ]
+    ],
+    "chapter": "웹 페이지 하나가 수십 개의 JS·CSS·이미지·API를 동시에 불러오면서 HTTP는 지연과 블로킹을 줄이는 방향으로 진화했습니다.\n\n#### 동작과 관계\nHTTP/2는 텍스트 대신 바이너리 프레임과 헤더 압축(HPACK)을 도입해 **TCP 연결 1개 안에서 수십 개 스트림을 동시 다중화(Multiplexing)**하여 HTTP 계층의 HOL 블로킹을 해결했습니다. 그러나 여전히 아래쪽이 단일 TCP 연결이므로 TCP 패킷 1개가 유실되면 재전송이 도착할 때까지 모든 스트림이 커널 버퍼에서 멈추는 **TCP HOL 블로킹**이 남았습니다. HTTP/3는 UDP 443 위의 QUIC 프로토콜로 TLS 1.3과 스트림별 독립 재전송을 통합하고, IP가 바뀌어도(Wi-Fi → 5G 전환) Connection ID로 세션을 끊지 않고 유지합니다.\n\n#### 핵심 구분\n일부 기업 방화벽이 UDP 443을 차단할 수 있으므로 브라우저는 처음에 TCP 443(HTTP/2)으로 접속해 `Alt-Svc: h3=\":443\"` 헤더를 확인한 뒤 다음 요청부터 HTTP/3로 자동 업그레이드합니다.",
+    "conceptCheck": {
+      "q": "HTTP/2 멀티플렉싱 환경에서 무선 패킷 손실이 발생했을 때 여전히 남는 한계와, HTTP/3(QUIC)가 이를 해결한 방식은?",
+      "c": [
+        "HTTP/2는 단일 TCP 연결을 공유하므로 패킷 1개 유실 시 전체 스트림이 대기하지만, HTTP/3는 UDP 기반 QUIC으로 스트림마다 독립 재전송합니다.",
+        "HTTP/2는 HTTPS를 지원하지 않아서 HTTP/3가 나왔습니다.",
+        "HTTP/3는 DNS 조회를 아예 사용하지 않습니다."
+      ],
+      "a": 0,
+      "why": "HTTP/2는 HTTP HOL은 해결했지만 단일 TCP 연결의 순차 보장 때문에 TCP HOL이 남으며, HTTP/3(QUIC)가 UDP 위 독립 스트림으로 이를 근본 해결합니다."
+    },
+    "related": [
+      "L7-05",
+      "L4-02",
+      "L7-09"
+    ]
+  },
+  {
+    "id": "L7-07",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "동작 흐름",
+    "title": "Same-Origin Policy, CORS Preflight, 쿠키 보안 속성",
+    "summary": "다른 출처(app.other.test → shop.example.test) API 호출 시 브라우저가 OPTIONS Preflight와 Access-Control-Allow-Origin을 검사하는 보안 흐름입니다.",
+    "typ": "sequence",
+    "simPreset": "cors-block",
+    "refs": "MDN_CORS RFC9110",
+    "docsKeyword": "Same-Origin Policy / CORS Preflight OPTIONS / HttpOnly SameSite Secure",
+    "participants": [
+      "브라우저 (https://app.other.test)",
+      "API 서버 (https://shop.example.test)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "Preflight: OPTIONS /api/orders (Origin, Access-Control-Request-Method: POST)"
+      ],
+      [
+        1,
+        0,
+        "허용 시 204 + Access-Control-Allow-Origin / Allow-Methods / Allow-Headers"
+      ],
+      [
+        0,
+        1,
+        "본 요청: POST /api/orders (Origin: https://app.other.test, JSON)"
+      ],
+      [
+        1,
+        0,
+        "응답: HTTP 201 + Access-Control-Allow-Origin 헤더 포함 여부 검사"
+      ],
+      [
+        0,
+        0,
+        "브라우저 정책 판정: 헤더 일치 시 JS 전달, 누락 시 CORS Blocked 오류"
+      ]
+    ],
+    "stateRows": [
+      "JSON 본문·커스텀 헤더 포함 POST이므로 브라우저가 먼저 OPTIONS Preflight 자동 발송",
+      "서버가 허용 출처·메서드·헤더를 응답하면 브라우저가 본 요청을 허용",
+      "실제 POST /api/orders 요청 전송 (Origin 헤더는 브라우저가 자동 부착)",
+      "서버 응답이 PC에 도착(curl에서는 201로 정상 보임)",
+      "브라우저가 Access-Control-Allow-Origin 누락을 발견하면 JS에 응답 전달을 차단"
+    ],
+    "chapter": "개발 현장에서 'Postman과 curl은 200 OK인데 웹 브라우저에서만 실패한다'는 제보의 90%는 브라우저의 Same-Origin Policy(CORS) 때문입니다.\n\n#### 동작과 관계\n출처(Origin)는 `스킴 + 호스트 + 포트` 세 가지가 모두 같아야 동일 출처입니다. 다른 출처의 API에 `application/json`이나 `Authorization` 헤더를 담아 요청하면 브라우저가 먼저 `OPTIONS` Preflight로 허락을 구하고, 최종 응답에도 `Access-Control-Allow-Origin` 헤더가 있어야 JavaScript 코드에 응답을 넘겨 줍니다. 세션 쿠키에는 탈취와 CSRF를 막기 위해 `Secure`(HTTPS 전용), `HttpOnly`(JS 접근 차단), `SameSite=Lax/Strict` 속성을 조합합니다.\n\n#### 핵심 구분\nCORS 차단은 서버가 요청을 거부해서 발생하는 네트워크 오류가 아니라, **응답이 PC에 도착한 뒤 브라우저 보안 엔진이 L7에서 JS 읽기를 막는 것**입니다. `Access-Control-Allow-Credentials: true`를 쓸 때는 와일드카드 `*` 대신 정확한 Origin을 명시해야 합니다.",
+    "related": [
+      "L7-05",
+      "L7-09",
+      "TRB-01"
+    ]
+  },
+  {
+    "id": "L7-08",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "동작 흐름",
+    "title": "HTTP 캐시(Cache-Control·ETag)와 리다이렉트(301·302·307)",
+    "summary": "유효 기간(max-age)과 조건부 재검증(If-None-Match → 304 Not Modified)으로 서버 부하를 줄이는 HTTP 캐시와, 영구·임시 리다이렉트 차이입니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC9110 MDN_HTTP",
+    "docsKeyword": "HTTP Cache-Control max-age / ETag 304 Not Modified / 301 vs 302 vs 307",
+    "participants": [
+      "브라우저 캐시",
+      "CDN / L7 프록시",
+      "API / 웹 서버"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        2,
+        "최초 요청: GET /products"
+      ],
+      [
+        2,
+        0,
+        "HTTP 200 OK (Cache-Control: max-age=60, ETag: \"v1\")"
+      ],
+      [
+        0,
+        0,
+        "60초 이내 재방문: 네트워크 없이 로컬 캐시 즉시 HIT (0ms)"
+      ],
+      [
+        0,
+        2,
+        "60초 경과 재검증: GET /products (If-None-Match: \"v1\")"
+      ],
+      [
+        2,
+        0,
+        "변경 없음: HTTP 304 Not Modified (본문 0B → 캐시 연장)"
+      ],
+      [
+        0,
+        1,
+        "구 주소 요청: GET /old-shop → 301 Moved Permanently (Location: /products)"
+      ]
+    ],
+    "stateRows": [
+      "캐시가 비어 있어 원본 서버로 최초 GET 요청 송신",
+      "서버가 60초 유효 기간과 콘텐츠 지문 ETag(\"v1\")를 내려 보냄",
+      "Fresh 기간(60초) 동안은 서버로 패킷을 아예 보내지 않고 브라우저 캐시 사용",
+      "만료(Stale) 후에는 ETag를 If-None-Match에 담아 변경 여부만 가볍게 확인",
+      "콘텐츠가 그대로면 서버가 본문 없이 304만 돌려주어 대역폭을 절약",
+      "301 영구 리다이렉트는 브라우저가 강하게 캐시하므로 임시 이동에는 302/307 사용"
+    ],
+    "chapter": "가장 빠른 네트워크 요청은 아예 패킷을 보내지 않는 캐시 HIT입니다.\n\n#### 동작과 관계\n`Cache-Control: max-age=60`은 60초간 서버에 묻지 않고 재사용하라는 뜻이고, `no-cache`는 '캐시 금지'가 아니라 '저장하되 쓰기 전에 매번 서버에 ETag로 재검증(304 확인)하라'는 뜻입니다. 진짜 저장 금지는 `no-store`입니다. 리다이렉트에서 `301`은 브라우저가 영구 캐시하고 `POST`를 `GET`으로 바꿀 수 있으므로, 메서드를 엄격히 보존해야 하는 API 리다이렉트에는 `307`(임시) 또는 `308`(영구)을 사용합니다.\n\n#### 핵심 구분\n라이브 시뮬레이터 요청 예시에서 `브라우저: 구 주소 리다이렉트 (301 → 200)`를 선택해 `Location` 헤더를 직접 확인할 수 있습니다.",
+    "conceptCheck": {
+      "q": "HTTP 응답 헤더 `Cache-Control: no-cache`의 정확한 동작 의미는 무엇인가요?",
+      "c": [
+        "응답을 브라우저 디스크나 메모리에 절대 저장하지 말라는 뜻입니다(no-store와 동일).",
+        "응답을 캐시에 저장하되, 재사용하기 전에 반드시 원본 서버에 ETag 등으로 변경 여부를 재검증(304 확인)하라는 뜻입니다.",
+        "HTTP 대신 UDP로 요청하라는 뜻입니다."
+      ],
+      "a": 1,
+      "why": "저장 자체를 금지하는 지시어는 `no-store`이며, `no-cache`는 매번 서버와 304 재검증을 거쳐 최신일 때만 캐시를 쓰는 지시어입니다."
+    },
+    "related": [
+      "L7-05",
+      "L7-09",
+      "L0-05"
+    ]
+  },
+  {
+    "id": "L7-09",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "글로벌 배치",
+    "title": "포워드 vs 리버스 프록시(X-Forwarded-For)와 CDN(Anycast)",
+    "summary": "클라이언트 대리인(포워드 프록시)과 서버 앞단 문지기(리버스 프록시), 그리고 전 세계 엣지에서 RTT를 단축하는 CDN의 배치 비교입니다.",
+    "typ": "topology",
+    "simPreset": "web-standard",
+    "refs": "RFC9110",
+    "docsKeyword": "Forward Proxy vs Reverse Proxy / X-Forwarded-For / CDN Edge Anycast",
+    "nodes": [],
+    "layout": [
+      [
+        "사내 클라이언트 + 포워드 프록시",
+        [
+          "직원 PC (직접 인터넷 차단)",
+          "포워드 프록시 (아웃바운드 URL 필터·캐시·감사 로그)"
+        ],
+        "client"
+      ],
+      [
+        "글로벌 CDN 엣지 (BGP Anycast)",
+        [
+          "사용자 최근접 서울/도쿄 PoP에서 TCP·TLS 조기 종료",
+          "정적 파일 캐시 HIT · DDoS 흡수 · 백본 최적화"
+        ],
+        "transit"
+      ],
+      [
+        "서비스 입구 리버스 프록시 / L7 LB",
+        [
+          "TLS Termination · 경로 분기(/api vs /)",
+          "X-Forwarded-For 헤더에 원본 클라이언트 IP 기록"
+        ],
+        "edge"
+      ],
+      [
+        "내부 원본(Origin) API 서버",
+        [
+          "10.10.20.11~12:8080 (공인 IP 없음)",
+          "신뢰할 수 있는 프록시에서 온 XFF 헤더만 신뢰"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "원본 서버의 TCP 소켓 원격 IP는 항상 앞단 리버스 프록시 IP(10.10.10.10)로 보이므로, 실제 고객 IP를 로그에 남기려면 프록시가 붙인 X-Forwarded-For(또는 Forwarded) 헤더를 신뢰 경계 검증 후 읽어야 합니다.",
+    "chapter": "프록시는 '대리인'이라는 뜻이며, 누구 편에 서서 대신 요청을 처리하느냐에 따라 포워드 프록시와 리버스 프록시로 나뉩니다.\n\n#### 동작과 관계\n포워드 프록시는 **클라이언트 앞단**에 서서 사내 직원의 외부 사이트 접근을 통제·캐싱하고 클라이언트 IP를 숨깁니다. 리버스 프록시(Nginx, Envoy, ALB)는 **서버 앞단**에 서서 TLS 종료, 부하 분산, 압축, 보안 헤더 추가를 맡고 내부 서버 구조를 숨깁니다. CDN은 전 세계 도시마다 배치된 분산 리버스 프록시 네트워크로, BGP Anycast로 사용자를 가장 가까운 엣지 PoP로 유도해 TCP·TLS 핸드셰이크 RTT를 수십 ms 이하로 줄입니다.\n\n#### 핵심 구분\n공격자가 임의로 `X-Forwarded-For: 1.2.3.4` 헤더를 위조해 보낼 수 있으므로, 경계 프록시가 기존 위조 값을 덮어쓰거나 오른쪽 끝의 신뢰 프록시 추가 값만 읽도록 설정해야 IP 기반 차단·Rate Limit 우회를 막습니다.",
+    "related": [
+      "L4-08",
+      "L7-04",
+      "SEC-06"
+    ]
+  },
+  {
+    "id": "L7-10",
+    "part": "5. L7 · DNS, HTTP/1.1·2·3, TLS/HTTPS, 프록시, CDN",
+    "scope": "동작 흐름",
+    "title": "WebSocket, SSE, gRPC(HTTP/2) 프로토콜 비교",
+    "summary": "단방향 요청-응답 HTTP의 한계를 넘어 실시간 알림(SSE), 양방향 채팅(WebSocket), 고성능 마이크로서비스 RPC(gRPC)가 동작하는 프로토콜 흐름입니다.",
+    "typ": "sequence",
+    "refs": "RFC9110",
+    "docsKeyword": "WebSocket 101 Switching Protocols / Server-Sent Events (SSE) / gRPC HTTP/2 Protobuf",
+    "participants": [
+      "클라이언트 / 서비스 A",
+      "L7 프록시 (Upgrade / h2 지원)",
+      "백엔드 / 서비스 B"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        2,
+        "WebSocket: GET /ws (Upgrade: websocket) → HTTP 101 Switching Protocols"
+      ],
+      [
+        2,
+        0,
+        "WebSocket: 단일 TCP 위 전이중(Full-Duplex) 양방향 프레임 교환"
+      ],
+      [
+        0,
+        2,
+        "SSE: GET /events (Accept: text/event-stream) → text/event-stream 스트림 유지"
+      ],
+      [
+        2,
+        0,
+        "SSE: 서버 → 클라이언트 단방향 실시간 푸시 (자동 재연결)"
+      ],
+      [
+        0,
+        2,
+        "gRPC: HTTP/2 POST /shop.Order/Create (Protobuf 바이너리 프레임)"
+      ],
+      [
+        2,
+        0,
+        "gRPC: HTTP/2 멀티플렉싱·양방향 스트리밍 응답 + grpc-status: 0"
+      ]
+    ],
+    "stateRows": [
+      "HTTP 101 응답으로 프로토콜을 HTTP에서 WebSocket 프레임 모드로 전환",
+      "채팅·시세·협업 편집처럼 양쪽이 수시로 메시지를 주고받는 전이중 연결",
+      "일반 HTTP 연결을 유지한 채 서버가 이벤트 줄을 계속 흘려보내는 SSE",
+      "AI 토큰 스트리밍·실시간 대시보드처럼 서버→클라이언트 단방향 푸시에 최적",
+      "HTTP/2 단일 연결 위에서 Protobuf 바이너리 직렬화로 초고속 RPC 호출",
+      "마이크로서비스 내부 통신에서 강한 타입 계약과 스트리밍·저지연 달성"
+    ],
+    "chapter": "모든 통신이 짧은 HTTP 요청-응답 1회로 끝나지 않으므로, 방향성과 성능 요구에 맞는 프로토콜을 선택해야 합니다.\n\n#### 동작과 관계\n**SSE(Server-Sent Events)**는 일반 HTTP 위에서 서버→브라우저 단방향 스트리밍(예: LLM 응답 스트리밍, 알림)을 가장 단순하게 구현하며 자동 재연결과 방화벽 친화성이 뛰어납니다. **WebSocket**은 `HTTP 101 Switching Protocols`로 업그레이드해 클라이언트와 서버가 양방향 전이중 통신을 수행합니다. **gRPC**는 HTTP/2 멀티플렉싱과 Protobuf 바이너리를 결합해 마이크로서비스 간 내부 통신의 표준으로 자리 잡았습니다.\n\n#### 핵심 구분\nL7 리버스 프록시(Nginx/ALB)가 WebSocket이나 gRPC를 중계할 때는 `Upgrade`/`Connection` 헤더 전달이나 HTTP/2 업스트림 및 긴 Idle Timeout 설정을 빠뜨리면 60초마다 연결이 끊기는 장애가 발생합니다.",
+    "conceptCheck": {
+      "q": "AI 채팅 응답을 서버에서 클라이언트로 토큰 단위로 실시간 흘려보내기만 하면 되고(단방향), 기존 HTTP 프록시·방화벽 호환성과 자동 재연결이 가장 단순한 방식은?",
+      "c": [
+        "SSE (Server-Sent Events · text/event-stream)",
+        "ARP 브로드캐스트",
+        "ICMP Echo Reply"
+      ],
+      "a": 0,
+      "why": "서버→클라이언트 단방향 스트리밍에는 일반 HTTP 위에서 동작하고 자동 재연결을 내장한 SSE가 가장 단순하고 안정적입니다."
+    },
+    "related": [
+      "L7-06",
+      "L7-09",
+      "L4-08"
+    ]
+  }
+]

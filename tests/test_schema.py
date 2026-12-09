@@ -18,6 +18,25 @@ class SchemaAndSvgTest(unittest.TestCase):
         errors = validate_all(ROOT)
         self.assertEqual(errors, [], f"Validation errors: {errors}")
 
+    def test_curriculum_completeness_and_cross_references(self) -> None:
+        data = load_content(ROOT)
+        self.assertEqual(len(data["views"]), 58)
+        self.assertEqual(len(data["meta"]["parts"]), 8)
+        self.assertEqual(len(data["labs"]), 28)
+        self.assertGreaterEqual(len(data["glossary"]["terms"]), 60)
+        self.assertGreaterEqual(len(data["diagnostics"]["tables"]), 6)
+        self.assertGreaterEqual(len(data["diagnostics"]["mixedDrills"]), 6)
+
+        view_ids = set(data["meta"]["order"])
+        for elem_key, target_vid in data["meta"]["nav"].items():
+            self.assertIn(elem_key, data["elements"], f"nav key missing in elements: {elem_key}")
+            self.assertIn(target_vid, view_ids, f"nav target missing in order: {target_vid}")
+
+        for topo in data["topologies"]["topologies"]:
+            for dev in topo["devices"]:
+                if dev.get("atlasView"):
+                    self.assertIn(dev["atlasView"], view_ids, f"device {dev['id']} atlasView missing: {dev['atlasView']}")
+
     def test_all_four_svg_types_render_valid_xml(self) -> None:
         data = load_content(ROOT)
         seen_types = set()
@@ -44,9 +63,8 @@ class SchemaAndSvgTest(unittest.TestCase):
         data = load_content(ROOT)
         topos = data["topologies"]["topologies"]
         faults = data["topologies"]["faultPresets"]
-        self.assertGreaterEqual(len(topos), 1)
-        self.assertEqual(topos[0]["id"], "web-standard")
-        self.assertGreaterEqual(len(faults), 8)  # normal + 7 faults
+        self.assertEqual([t["id"] for t in topos], ["web-standard", "cloud-vpc", "vlan-dmz"])
+        self.assertEqual(len(faults), 10)  # normal + 9 faults
 
 
 if __name__ == "__main__":

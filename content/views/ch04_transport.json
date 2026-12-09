@@ -1,0 +1,563 @@
+[
+  {
+    "id": "L4-01",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "전송 식별",
+    "title": "포트 번호(Well-known·Ephemeral)와 5-Tuple 소켓",
+    "summary": "하나의 서버 IP 위에서 웹(:443), API(:8080), DB(:5432) 프로세스를 구분하는 포트 번호와 동시 연결을 식별하는 5-Tuple 구조입니다.",
+    "typ": "graph",
+    "refs": "RFC9293 LINUX_NET",
+    "docsKeyword": "TCP/UDP Port / Ephemeral ports / 5-Tuple socket",
+    "groups": [
+      {
+        "id": "g-cli",
+        "label": "클라이언트 PC (192.168.1.10)",
+        "nodes": [
+          "cli_tab1",
+          "cli_tab2"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-id",
+        "label": "연결 유일 식별자",
+        "nodes": [
+          "five_tuple"
+        ],
+        "tone": "amber"
+      },
+      {
+        "id": "g-srv",
+        "label": "서버 프로세스 수신 포트",
+        "nodes": [
+          "port_443",
+          "port_5432"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "cli_tab1",
+      "cli_tab2",
+      "five_tuple",
+      "port_443",
+      "port_5432"
+    ],
+    "edges": [
+      [
+        "cli_tab1",
+        "five_tuple",
+        "임시 포트 :51432"
+      ],
+      [
+        "cli_tab2",
+        "five_tuple",
+        "임시 포트 :51433"
+      ],
+      [
+        "five_tuple",
+        "port_443",
+        "TCP :443으로 다중 동시 연결"
+      ],
+      [
+        "port_443",
+        "port_5432",
+        "내부 API→DB 별도 5-Tuple"
+      ]
+    ],
+    "chapter": "서버 IP가 아파트 동 주소라면 포트 번호(16비트, 0~65535)는 정확히 어느 호실(프로세스)로 초인종을 누를지 정하는 번호입니다.\n\n#### 동작과 관계\n서버는 잘 알려진 포트(Well-known: 0~1023, 예: 80 HTTP, 443 HTTPS, 22 SSH, 53 DNS)나 등록 포트(예: 5432 PostgreSQL, 8080 앱)에서 `LISTEN`하고, 클라이언트는 연결할 때마다 OS가 자동으로 비어 있는 임시 포트(Ephemeral Port, 보통 32768~60999)를 빌려 씁니다. 커널은 `(프로토콜, Src IP, Src Port, Dst IP, Dst Port)` 5-Tuple이 하나라도 다르면 완전히 별개의 소켓으로 구분하므로 서버 포트 443 하나가 수만 명의 동시 접속을 처리할 수 있습니다.\n\n#### 핵심 구분\n'포트 443 하나에 최대 65,535명만 접속 가능하다'는 흔한 오해입니다. 5-Tuple 전체가 다르면 되므로 서로 다른 클라이언트 IP 수백만 명이 동시에 하나의 443 포트에 접속할 수 있습니다. (단, 같은 출발지 IP에서 같은 목적지 IP:포트로 나가는 아웃바운드 연결 수는 임시 포트 범위로 제한됩니다.)",
+    "related": [
+      "L4-03",
+      "L4-04",
+      "LNX-06"
+    ]
+  },
+  {
+    "id": "L4-02",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "패킷 구조",
+    "title": "UDP 헤더 구조와 DNS·QUIC·실시간 통신 활용",
+    "summary": "연결 수립과 재전송 없이 단 8바이트 헤더로 데이터그램을 즉시 전송하는 UDP의 단순 구조와 실무 활용처를 확인합니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC1035",
+    "docsKeyword": "RFC 768 UDP / 8-byte header / DNS / QUIC (HTTP/3)",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L4",
+        "title": "UDP 헤더 (고정 8 Bytes — TCP 20B 대비 초경량)",
+        "tone": "blue",
+        "fields": [
+          {
+            "id": "udp_sport",
+            "name": "Src Port",
+            "size": "2B",
+            "sample": "54053",
+            "ko": "응답을 돌려받을 클라이언트의 임시 UDP 포트입니다."
+          },
+          {
+            "id": "udp_dport",
+            "name": "Dst Port",
+            "size": "2B",
+            "sample": "53 (DNS) / 443 (QUIC)",
+            "ko": "목적지 서비스의 UDP 포트입니다. DNS는 53, HTTP/3(QUIC)는 UDP 443을 사용합니다."
+          },
+          {
+            "id": "udp_len",
+            "name": "Length",
+            "size": "2B",
+            "sample": "43 bytes",
+            "ko": "UDP 헤더 8바이트와 상위 페이로드를 합친 전체 데이터그램 길이입니다."
+          },
+          {
+            "id": "udp_csum",
+            "name": "Checksum",
+            "size": "2B",
+            "sample": "0x7f1a",
+            "ko": "전송 중 비트 오류를 검출하는 체크섬입니다(IPv6에서는 필수)."
+          }
+        ]
+      }
+    ],
+    "chapter": "UDP는 신뢰성이나 순서 보장을 L4에서 포기하는 대신, 핸드셰이크 지연이 전혀 없는 초경량 전송을 제공합니다.\n\n#### 동작과 관계\nUDP 헤더는 출발 포트(2B), 목적 포트(2B), 길이(2B), 체크섬(2B) 단 8바이트뿐입니다. 시퀀스 번호나 ACK, 윈도우 크기가 없으므로 DNS처럼 1패킷 질의·응답이 끝나는 통신이나 실시간 음성·영상에 이상적입니다. 현대 웹의 HTTP/3(QUIC)는 OS 커널 TCP의 제약을 피하기 위해 UDP 443 위에서 사용자 공간에 자체 암호화·스트림 다중화·재전송을 구현했습니다.\n\n#### 핵심 구분\nUDP를 쓴다고 항상 신뢰성이 없는 것은 아닙니다. QUIC(HTTP/3)처럼 L4는 UDP로 빠르게 통과시키되 신뢰성과 혼잡 제어를 상위 프로토콜에서 더 유연하게 구현할 수 있습니다.",
+    "conceptCheck": {
+      "q": "HTTP/3(QUIC)가 기존 HTTP/1.1·2처럼 TCP를 쓰지 않고 UDP 443 위에서 동작하는 핵심 이유는 무엇인가요?",
+      "c": [
+        "UDP는 암호화가 필요 없기 때문입니다.",
+        "커널 TCP의 연결 단위 HOL 블로킹과 핸드셰이크 왕복을 없애고, 독립 스트림 다중화·빠른 0-RTT/1-RTT 연결을 구현하기 위함입니다.",
+        "방화벽이 TCP 443을 기본적으로 금지하기 때문입니다."
+      ],
+      "a": 1,
+      "why": "QUIC은 UDP 위에서 TLS 1.3과 스트림별 독립 재전송을 결합해 패킷 1개 유실 시 전체 스트림이 멈추는 TCP HOL 블로킹을 해결합니다."
+    },
+    "related": [
+      "L4-03",
+      "L7-01",
+      "L7-06"
+    ]
+  },
+  {
+    "id": "L4-03",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "패킷 구조",
+    "title": "TCP 세그먼트 헤더(Seq·Ack·Flags·Window·MSS)",
+    "summary": "신뢰성 있는 연결 지향 통신을 가능하게 하는 20바이트 TCP 헤더의 핵심 필드와 플래그 비트를 바이트 단위로 확인합니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC9293",
+    "docsKeyword": "RFC 9293 TCP Header / Seq / Ack / Flags / Window Size / MSS",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L4",
+        "title": "TCP 헤더 (기본 20 Bytes + 옵션 최대 40B)",
+        "tone": "blue",
+        "fields": [
+          {
+            "id": "t_sp",
+            "name": "Src Port",
+            "size": "2B",
+            "sample": "51432",
+            "ko": "클라이언트 또는 NAT 변환 후 출발지 TCP 포트입니다."
+          },
+          {
+            "id": "t_dp",
+            "name": "Dst Port",
+            "size": "2B",
+            "sample": "443",
+            "ko": "대상 서버의 수신 TCP 포트입니다."
+          },
+          {
+            "id": "t_seq",
+            "name": "Seq Number",
+            "size": "4B",
+            "sample": "1001",
+            "ko": "이 세그먼트의 첫 데이터 바이트가 전체 스트림에서 몇 번째인지 나타내는 순서 번호입니다."
+          },
+          {
+            "id": "t_ack",
+            "name": "Ack Number",
+            "size": "4B",
+            "sample": "5001",
+            "ko": "상대방으로부터 여기까지 잘 받았고 다음에 기대하는 바이트 번호를 알립니다."
+          },
+          {
+            "id": "t_flg",
+            "name": "Flags",
+            "size": "1B",
+            "sample": "SYN / ACK / PSH / FIN / RST",
+            "ko": "연결 시작(SYN), 확인(ACK), 즉시 앱 전달(PSH), 정상 종료(FIN), 강제 중단(RST)을 제어합니다."
+          },
+          {
+            "id": "t_win",
+            "name": "Window Size",
+            "size": "2B",
+            "sample": "65535",
+            "ko": "수신 버퍼에 남은 여유 공간을 상대에게 알려 과속 전송을 막습니다(흐름 제어)."
+          },
+          {
+            "id": "t_csum",
+            "name": "Checksum",
+            "size": "2B",
+            "sample": "0x8a41",
+            "ko": "IP Pseudo-Header(Src/Dst IP)와 TCP 헤더·데이터 전체의 무결성을 검증합니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "TCP는 순서가 뒤바뀌거나 유실될 수 있는 IP 네트워크 위에서 '바이트 순서가 100% 보장되는 가상 파이프'를 만들어 냅니다.\n\n#### 동작과 관계\n각 세그먼트는 32비트 Sequence Number로 바이트 위치를 표시하고, 수신 측은 Ack Number로 누적 수신 위치를 회신합니다. 연결 수립 시(SYN) TCP 옵션 필드로 한 세그먼트에 담을 최대 페이로드 크기(MSS = 보통 MTU 1500 - IP 20 - TCP 20 = 1460B)와 Window Scale을 협상합니다.\n\n#### 핵심 구분\nTCP 체크섬은 IPv4 출발지·목적지 주소를 포함하는 Pseudo-Header까지 계산하므로, L3 NAT 라우터가 Src IP나 Src Port를 바꾸면 IPv4 체크섬뿐 아니라 TCP 체크섬도 함께 재계산됩니다.",
+    "conceptCheck": {
+      "q": "이더넷 MTU가 1500바이트일 때(옵션 없는 IPv4 20B + TCP 20B 기준) TCP 세그먼트 1개에 실을 수 있는 기본 최대 데이터 크기(MSS)는 얼마인가요?",
+      "c": [
+        "1500 바이트",
+        "1460 바이트 (1500 - 20 - 20)",
+        "512 바이트"
+      ],
+      "a": 1,
+      "why": "이더넷 페이로드 최대 크기(MTU 1500B)에서 IPv4 헤더(20B)와 TCP 헤더(20B)를 빼면 기본 MSS는 1460바이트가 됩니다."
+    },
+    "related": [
+      "L4-04",
+      "L4-05",
+      "L0-04"
+    ]
+  },
+  {
+    "id": "L4-04",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "동작 흐름",
+    "title": "TCP 3-Way Handshake와 4-Way 종료(TIME_WAIT)",
+    "summary": "연결을 여는 SYN→SYN-ACK→ACK 3단계와 안전하게 닫는 4-Way 종료, 그리고 실무 포트 고갈의 원인이 되는 TIME_WAIT·CLOSE_WAIT 상태를 이해합니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC9293",
+    "docsKeyword": "TCP 3-Way Handshake / 4-Way Termination / TIME_WAIT vs CLOSE_WAIT",
+    "participants": [
+      "클라이언트 (Active Open/Close)",
+      "L7 프록시 / 서버 (LISTEN)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "SYN (Seq=1000) · 상태 SYN_SENT"
+      ],
+      [
+        1,
+        0,
+        "SYN, ACK (Seq=5000, Ack=1001) · 상태 SYN_RCVD"
+      ],
+      [
+        0,
+        1,
+        "ACK (Seq=1001, Ack=5001) · 양측 ESTABLISHED"
+      ],
+      [
+        0,
+        1,
+        "데이터 교환 (HTTP 요청·응답)"
+      ],
+      [
+        0,
+        1,
+        "FIN, ACK (종료 요청) · FIN_WAIT_1"
+      ],
+      [
+        1,
+        0,
+        "ACK (수신 확인) · 서버 CLOSE_WAIT"
+      ],
+      [
+        1,
+        0,
+        "FIN, ACK (서버도 종료) · LAST_ACK"
+      ],
+      [
+        0,
+        1,
+        "ACK · 클라이언트 TIME_WAIT (2MSL 대기 후 CLOSED)"
+      ]
+    ],
+    "stateRows": [
+      "클라이언트가 무작위 초기 시퀀스(ISN 1000)를 담아 SYN 전송",
+      "서버가 클라이언트 ISN을 확인(+1)하고 자신의 ISN(5000)을 SYN-ACK로 회신",
+      "클라이언트 ACK 도착으로 양방향 신뢰 전송 준비(ESTABLISHED) 완료",
+      "수립된 연결 위에서 TLS 핸드셰이크와 HTTP 요청·응답 수행",
+      "클라이언트가 더 보낼 데이터가 없음을 FIN으로 통보",
+      "서버가 ACK를 보내며 CLOSE_WAIT 진입(앱이 close() 호출할 때까지 대기)",
+      "서버 앱이 소켓을 닫으면 FIN 전송",
+      "먼저 FIN을 보낸 쪽(Active Close)이 지연 패킷 혼선 방지를 위해 TIME_WAIT 유지"
+    ],
+    "chapter": "TCP 연결의 시작과 끝은 단순해 보이지만, 실무 서버 장애의 단골인 `TIME_WAIT` 폭주와 `CLOSE_WAIT` 누수가 바로 이 상태 머신에서 발생합니다.\n\n#### 동작과 관계\n3-Way Handshake는 양쪽의 송신·수신 능력과 초기 시퀀스 번호(ISN)를 확인하는 데 1 RTT를 소비합니다. 종료 시에는 양쪽이 각자 보낼 데이터를 마무리해야 하므로 `FIN → ACK`, `FIN → ACK` 4단계가 필요합니다. 먼저 종료를 요청한 쪽은 혹시 네트워크에 늦게 떠돌던 이전 패킷이 새 연결에 섞이지 않도록 `TIME_WAIT` 상태를 일정 시간(Linux 약 60초) 유지합니다.\n\n#### 핵심 구분\n`TIME_WAIT`이 많다면 짧은 연결을 Keep-Alive 없이 반복 생성·종료하는 구조(정상 프로토콜 동작)이고, **`CLOSE_WAIT`이 계속 쌓인다면 애플리케이션 코드가 상대 FIN을 받고도 `close()`를 호출하지 않는 소켓 누수 버그**입니다.",
+    "related": [
+      "L4-03",
+      "L4-07",
+      "LNX-06"
+    ]
+  },
+  {
+    "id": "L4-05",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "동작 흐름",
+    "title": "TCP 신뢰 전송: 슬라이딩 윈도우와 재전송(SACK)",
+    "summary": "패킷을 하나씩 기다리지 않고 파이프처럼 연속 전송하는 슬라이딩 윈도우와, 중간 유실 시 빠른 재전송(Fast Retransmit)·선택 확인(SACK) 동작입니다.",
+    "typ": "sequence",
+    "refs": "RFC9293",
+    "docsKeyword": "TCP Sliding Window / Flow Control / Fast Retransmit / SACK",
+    "participants": [
+      "송신자 (Sender)",
+      "네트워크 경로",
+      "수신자 (Receiver · Window)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        2,
+        "Seq 1~1000 전송 (윈도우 내 연속 발송)"
+      ],
+      [
+        0,
+        1,
+        "Seq 1001~2000 전송 중 유실(Drop!)"
+      ],
+      [
+        0,
+        2,
+        "Seq 2001~3000 정상 도착 (순서 어긋남)"
+      ],
+      [
+        2,
+        0,
+        "중복 ACK (Ack=1001, SACK=2001..3000)"
+      ],
+      [
+        0,
+        2,
+        "Fast Retransmit: 유실된 Seq 1001~2000만 즉시 재전송"
+      ],
+      [
+        2,
+        0,
+        "누적 ACK (Ack=3001) · 수신 버퍼 조립 완료"
+      ]
+    ],
+    "stateRows": [
+      "슬라이딩 윈도우 범위 안에서 ACK를 기다리지 않고 연속으로 세그먼트 발송",
+      "두 번째 세그먼트(1001~2000)가 중간 혼잡 링크에서 유실됨",
+      "세 번째 세그먼트(2001~3000)는 도착했지만 앞 구간이 비어 앱으로 못 올림",
+      "수신자가 '1001이 필요하다, 단 2001~3000은 이미 받았다(SACK)'고 중복 ACK 회신",
+      "송신자가 긴 RTO 타임아웃을 기다리지 않고 1001~2000만 즉시 재전송",
+      "누락 구간이 메워지자 수신자가 Ack=3001로 완료 보고하고 앱으로 데이터 전달"
+    ],
+    "chapter": "TCP가 신뢰성과 속도를 동시에 챙기는 핵심 장치는 슬라이딩 윈도우(흐름 제어)와 선택적 재전송(SACK)입니다.\n\n#### 동작과 관계\n수신자가 처리할 수 있는 버퍼 크기(rwnd)만큼 한 번에 여러 세그먼트를 띄워 보내되(In-flight), 중간 세그먼트 하나가 유실되면 수신자는 기대하는 번호로 중복 ACK를 보냅니다. SACK 옵션이 켜져 있으면 '어느 뒤쪽 블록은 이미 받았다'고 함께 알려 주어 유실된 구간만 정밀 재전송합니다.\n\n#### 핵심 구분\n흐름 제어(Flow Control)는 수신자 버퍼 넘침을 막기 위한 수신자 기준 제한(`rwnd`)이고, 혼잡 제어(Congestion Control)는 중간 네트워크 링크 포화를 막기 위한 송신자 기준 제한(`cwnd`)입니다. 실제 전송량은 둘 중 작은 값(`min(rwnd, cwnd)`)으로 결정됩니다.",
+    "conceptCheck": {
+      "q": "TCP 송신자가 ACK 없이 한 번에 네트워크로 띄워 보낼 수 있는 최대 데이터량은 어떻게 결정되나요?",
+      "c": [
+        "수신자의 수신 윈도우(rwnd)와 송신자의 혼잡 윈도우(cwnd) 중 더 작은 값",
+        "무조건 1460바이트(1세그먼트)로 고정",
+        "DNS 레코드의 TTL 값"
+      ],
+      "a": 0,
+      "why": "수신자 버퍼 보호(rwnd)와 중간 네트워크 혼잡 보호(cwnd)를 모두 만족해야 하므로 min(rwnd, cwnd)만큼만 전송합니다."
+    },
+    "related": [
+      "L4-06",
+      "L4-03",
+      "L0-05"
+    ]
+  },
+  {
+    "id": "L4-06",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "성능 제어",
+    "title": "TCP 혼잡 제어(Slow Start·Congestion Avoidance·BBR)",
+    "summary": "네트워크 회선이 얼마나 여유 있는지 모르는 상태에서 전송 속도를 지수적으로 탐색하다 혼잡 신호에 맞춰 조절하는 TCP 혼잡 제어 원리입니다.",
+    "typ": "graph",
+    "refs": "RFC9293 LINUX_NET",
+    "docsKeyword": "TCP Congestion Control / Slow Start / CUBIC / BBR",
+    "groups": [
+      {
+        "id": "g-phase",
+        "label": "혼잡 윈도우(cwnd) 조절 단계",
+        "nodes": [
+          "cc_slowstart",
+          "cc_avoid",
+          "cc_recovery"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-algo",
+        "label": "대표 혼잡 제어 알고리즘",
+        "nodes": [
+          "cc_cubic",
+          "cc_bbr"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "cc_slowstart",
+      "cc_avoid",
+      "cc_recovery",
+      "cc_cubic",
+      "cc_bbr"
+    ],
+    "edges": [
+      [
+        "cc_slowstart",
+        "cc_avoid",
+        "ssthresh 도달 시 완만 증가"
+      ],
+      [
+        "cc_avoid",
+        "cc_recovery",
+        "패킷 손실 감지 시 감속"
+      ],
+      [
+        "cc_recovery",
+        "cc_avoid",
+        "손실 복구 후 재가속"
+      ],
+      [
+        "cc_cubic",
+        "cc_recovery",
+        "손실 기반 (Linux 기본)"
+      ],
+      [
+        "cc_bbr",
+        "cc_avoid",
+        "실측 대역폭·최소 RTT 기반 (손실에 강함)"
+      ]
+    ],
+    "chapter": "새 TCP 연결이 열리자마자 최대 속도로 데이터를 쏟아부으면 중간 라우터 버퍼가 즉시 넘쳐 모두의 통신이 마비됩니다.\n\n#### 동작과 관계\nTCP는 초기 혼잡 윈도우(보통 10 MSS ≈ 14.6KB)로 시작해 ACK가 올 때마다 윈도우를 2배씩 키우는 Slow Start로 가용 대역폭을 빠르게 탐색합니다. 임계치(ssthresh)에 도달하면 RTT당 1 MSS씩 완만히 늘리다가(Congestion Avoidance) 패킷 유실이 감지되면 윈도우를 급격히 줄입니다. Linux 기본인 CUBIC은 패킷 손실을 혼잡 신호로 보지만, Google BBR은 실측 병목 대역폭과 최소 RTT를 모델링해 무선·장거리 손실 구간에서도 높은 처리량을 유지합니다.\n\n#### 핵심 구분\n매 요청마다 새 TCP 연결을 열면 매번 Slow Start 바닥부터 다시 가속해야 하므로, HTTP Keep-Alive나 커넥션 풀로 연결을 재사용해야 이미 커진 혼잡 윈도우를 유지할 수 있습니다.",
+    "conceptCheck": {
+      "q": "HTTP Keep-Alive를 끄고 매 요청마다 TCP 연결을 새로 맺으면 대용량 응답 속도가 떨어지는 이유로 옳은 것은 무엇인가요?",
+      "c": [
+        "매 새 TCP 연결마다 3-Way Handshake와 Slow Start 초기 윈도우부터 다시 시작해야 하기 때문입니다.",
+        "Keep-Alive를 끄면 UDP로 자동 전환되기 때문입니다.",
+        "라우터가 새 연결의 TTL을 1로 강제하기 때문입니다."
+      ],
+      "a": 0,
+      "why": "연결을 재사용하지 않으면 매번 핸드셰이크 RTT 비용과 Slow Start 초기 전송량 제한을 반복해서 겪게 됩니다."
+    },
+    "related": [
+      "L4-05",
+      "L0-05",
+      "L7-05"
+    ]
+  },
+  {
+    "id": "L4-07",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "동작 흐름",
+    "title": "TCP 연결 거부(RST) vs 방화벽 무응답(Drop) 차이",
+    "summary": "실무 장애 진단의 가장 강력한 단서인 즉시 실패(Connection refused · RST)와 긴 대기 후 실패(Connection timed out · DROP)의 패킷 차이입니다.",
+    "typ": "sequence",
+    "simPreset": "fw-block-443",
+    "refs": "RFC9293",
+    "docsKeyword": "Connection refused (TCP RST) vs Connection timed out (Firewall DROP)",
+    "participants": [
+      "클라이언트 (curl / nc)",
+      "경계 방화벽",
+      "대상 서버 (:443)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "시나리오 A(DROP): TCP SYN → 방화벽 도달"
+      ],
+      [
+        1,
+        1,
+        "DROP 정책: 응답 없이 조용히 폐기"
+      ],
+      [
+        0,
+        1,
+        "클라이언트 SYN 재전송 반복 → 수 초 뒤 timed out"
+      ],
+      [
+        0,
+        2,
+        "시나리오 B(미수신/REJECT): TCP SYN 도달"
+      ],
+      [
+        2,
+        0,
+        "즉시 TCP RST, ACK 회신 → 1초 내 Connection refused"
+      ]
+    ],
+    "stateRows": [
+      "클라이언트가 TCP 443으로 SYN 패킷 송신",
+      "방화벽이 DROP 규칙에 따라 아무 응답도 보내지 않고 패킷 폐기",
+      "응답이 없어 SYN을 1s, 2s, 4s 간격으로 재전송하다가 최종 Connection timed out",
+      "포트가 닫힌 서버 또는 REJECT 방화벽에 SYN 패킷 도착",
+      "상대가 즉시 TCP RST(Reset)를 돌려주어 클라이언트에 즉시 Connection refused 표시"
+    ],
+    "chapter": "트러블슈팅에서 오류 메시지 한 줄(`refused` vs `timed out`)만 정확히 읽어도 방화벽 문제인지 프로세스 문제인지 절반 이상 가려낼 수 있습니다.\n\n#### 동작과 관계\n`Connection timed out`은 보낸 SYN에 대해 아무 패킷도 돌아오지 않았다는 뜻으로, L3 라우팅 단절이나 방화벽·Security Group의 `DROP` 정책일 가능성이 높습니다. 반면 `Connection refused`는 네트워크 경로와 방화벽은 통과해 대상 호스트(또는 `REJECT` 방화벽)까지 패킷이 닿았지만, 해당 포트에 `LISTEN` 중인 프로세스가 없어 OS 커널이 즉시 `TCP RST`를 돌려보냈다는 확실한 증거입니다.\n\n#### 핵심 구분\n라이브 시뮬레이터의 `장애 2(방화벽 443 차단)`에서 방화벽 장비를 클릭해 차단 동작을 `DROP`과 `REJECT`로 번갈아 바꾸면 두 패킷 시퀀스의 차이를 한눈에 비교할 수 있습니다.",
+    "related": [
+      "L4-04",
+      "SEC-01",
+      "TRB-03"
+    ]
+  },
+  {
+    "id": "L4-08",
+    "part": "4. L4 · 포트, 소켓, TCP, UDP, 로드밸런싱",
+    "scope": "부하 분산 배치",
+    "title": "L4 로드밸런서(NAT·DSR) vs L7 로드밸런서 비교",
+    "summary": "IP·포트 수준에서 초고속 분산하는 L4 LB(NLB/LVS)와 TLS를 종료하고 HTTP 경로·헤더 기반으로 라우팅하는 L7 LB(ALB/Nginx)의 구조 차이입니다.",
+    "typ": "topology",
+    "simPreset": "backend-down",
+    "refs": "RFC9110 RFC9293",
+    "docsKeyword": "L4 Load Balancer (NLB/DSR) vs L7 Load Balancer (ALB/Reverse Proxy)",
+    "nodes": [],
+    "layout": [
+      [
+        "클라이언트 요청",
+        [
+          "HTTPS 203.0.113.10:443",
+          "단일 VIP로 트래픽 유입"
+        ],
+        "client"
+      ],
+      [
+        "L4 로드밸런서 (TCP/UDP 수준)",
+        [
+          "TLS 복호화 없이 IP·포트만 보고 전달",
+          "NAT 방식 또는 DSR(응답 직통) 초저지연 분산"
+        ],
+        "transit"
+      ],
+      [
+        "L7 로드밸런서 / 리버스 프록시 (HTTP 수준)",
+        [
+          "TLS 종료(Termination) 후 URL·Host·쿠키 해석",
+          "X-Forwarded-For 추가 · /api vs /static 분기"
+        ],
+        "edge"
+      ],
+      [
+        "백엔드 API 풀 (헬스체크 자동 격리)",
+        [
+          "API #1 (10.10.20.11:8080 · Healthy)",
+          "API #2 (10.10.20.12:8080 · 장애 시 자동 제외)"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "대규모 환경에서는 앞단에 L4 LB(고정 IP·초대용량 분산)를 두고 그 뒤에 L7 리버스 프록시 여러 대를 배치해 두 장점을 결합합니다.",
+    "chapter": "여러 대의 백엔드 서버에 트래픽을 나누고 장애 서버를 자동 제외하는 로드밸런서는 어느 계층까지 패킷을 들여다보느냐에 따라 L4와 L7으로 나뉩니다.\n\n#### 동작과 관계\nL4 LB는 클라이언트와 백엔드 사이의 TCP 연결을 끊지 않고(패스스루) 5-Tuple 해시 기반으로 패킷을 넘깁니다. 속도가 매우 빠르고 비-HTTP 프로토콜(DB, gRPC, MQTT)에도 쓸 수 있지만 URL 경로나 HTTP 헤더는 볼 수 없습니다. L7 LB는 클라이언트와의 TCP·TLS 연결을 자신이 직접 종료하고, HTTP 요청을 파싱해 경로별 라우팅·WAF·재시도·헤더 조작을 수행한 뒤 백엔드로 새 연결을 엽니다.\n\n#### 핵심 구분\nL7 LB에서 백엔드 헬스체크가 모두 실패하면 LB가 직접 `HTTP 503 Service Unavailable`을 반환합니다. 시뮬레이터 `장애 4`에서 API #1만 끄면 API #2로 자동 우회되고, 둘 다 끄면 503이 반환되는 동작을 확인할 수 있습니다.",
+    "related": [
+      "L7-09",
+      "TRB-05",
+      "SEC-04"
+    ]
+  }
+]

@@ -141,6 +141,278 @@ function mockBackendResponse(method, path, reqHeaders, bodyText, dev) {
   };
 }
 
+async function runCloudVpcSimulation({ topology, devs, url, https, dstPort, method, reqHeaders, body, reqSpec, options }) {
+  const codec = window.NA.codec;
+  const hops = [];
+  let frameSeq = 0;
+  const sport = 52410;
+  let seqC = 2000, seqS = 6000;
+
+  function addHop({ frameId, phase, direction, from, to, summaryKo, actionLog, status = 'pass', frameSpec, prevHop }) {
+    const built = codec.buildFrame(frameSpec);
+    const ranges = codec.computeHopDiff(prevHop?.ranges || null, built.ranges);
+    const decryptedRanges = built.decryptedRanges ? codec.computeHopDiff(prevHop?.decryptedRanges || prevHop?.ranges || null, built.decryptedRanges) : null;
+    const hop = { hopIndex: hops.length, frameId, phase, direction, fromDevice: from, toDevice: to, summaryKo, actionLog: actionLog || [], status, provenance: { l2to6: 'model', l7: 'simulated' }, bytes: built.bytes, ranges, decryptedBytes: built.decryptedBytes || null, decryptedRanges };
+    hops.push(hop);
+    return hop;
+  }
+
+  function clientToAlb({ phase, summary, flags, seq, ack, tlsHandshake, http, encryptedTls, checkAcl = false }) {
+    frameSeq++;
+    const h1 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'client', to: 'igw',
+      summaryKo: `외부 클라이언트 → IGW: ${summary}`,
+      actionLog: [`공인 ALB 주소 203.0.113.10:${dstPort}로 진입`],
+      frameSpec: { kind: 'tcp', dstMac: devs.igw.mac, srcMac: devs.client.mac, srcIp: devs.client.ip, dstIp: devs.igw.ip, ttl: 64, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    const h2 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'igw', to: 'nacl', status: 'modify', prevHop: h1,
+      summaryKo: `IGW → Subnet NACL: 1:1 NAT (203.0.113.10 → ${devs.alb.ip}) 후 서브넷 인바운드 검사`,
+      actionLog: [`IGW 1:1 공인↔사설 매핑: 203.0.113.10 → ${devs.alb.ip}`, 'TTL 64 → 63'],
+      frameSpec: { kind: 'tcp', dstMac: devs.nacl.mac, srcMac: devs.igw.mac, srcIp: devs.client.ip, dstIp: devs.alb.ip, ttl: 63, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    if (checkAcl && !devs.nacl.cfg.allowInbound443) {
+      h2.status = 'drop';
+      h2.actionLog.push('Subnet NACL 인바운드 차단: TCP 443 규칙 DENY → 패킷 DROP');
+      return { aborted: 'nacl-in' };
+    }
+    const h3 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'nacl', to: 'alb', status: 'modify', prevHop: h2,
+      summaryKo: 'Subnet NACL → Public ALB: 인바운드 허용 후 ALB Security Group(Stateful) 검사',
+      actionLog: ['NACL 인바운드 ALLOW', devs.alb.cfg.sgAllow443 ? 'ALB Security Group(Stateful) TCP 443 허용' : 'ALB Security Group TCP 443 차단(DROP)'],
+      frameSpec: { kind: 'tcp', dstMac: devs.alb.mac, srcMac: devs.nacl.mac, srcIp: devs.client.ip, dstIp: devs.alb.ip, ttl: 62, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    if (checkAcl && !devs.alb.cfg.sgAllow443) {
+      h3.status = 'drop';
+      return { aborted: 'sg-alb' };
+    }
+    return { lastHop: h3 };
+  }
+
+  function albToClient({ phase, summary, flags, seq, ack, tlsHandshake, http, encryptedTls, status = 'pass' }) {
+    frameSeq++;
+    const r1 = addHop({
+      frameId: frameSeq, phase, direction: 'res', from: 'alb', to: 'nacl', status,
+      summaryKo: `Public ALB → Subnet NACL: ${summary} (목적지 임시포트 ${sport})`,
+      actionLog: ['ALB Security Group은 Stateful이므로 응답 자동 허용', `Stateless NACL 아웃바운드 임시포트(${sport}) 규칙 검사`],
+      frameSpec: { kind: 'tcp', dstMac: devs.nacl.mac, srcMac: devs.alb.mac, srcIp: devs.alb.ip, dstIp: devs.client.ip, ttl: 64, srcPort: dstPort, dstPort: sport, seq, ack, flags, tlsHandshake, http, encryptedTls, tlsSeed: 0x91 }
+    });
+    if (!devs.nacl.cfg.allowEphemeralOutbound) {
+      r1.status = 'drop';
+      r1.actionLog.push(`차단! Stateless NACL 아웃바운드 1024-65535 규칙 미허용 → 목적지 포트 ${sport} 응답 DROP`);
+      return { aborted: 'nacl-out' };
+    }
+    const r2 = addHop({
+      frameId: frameSeq, phase, direction: 'res', from: 'nacl', to: 'igw', status: 'modify', prevHop: r1,
+      summaryKo: 'Subnet NACL → IGW: 아웃바운드 임시포트(1024-65535) 통과',
+      actionLog: ['NACL Outbound ALLOW (1024-65535)', 'TTL 64 → 63'],
+      frameSpec: { kind: 'tcp', dstMac: devs.igw.mac, srcMac: devs.nacl.mac, srcIp: devs.alb.ip, dstIp: devs.client.ip, ttl: 63, srcPort: dstPort, dstPort: sport, seq, ack, flags, tlsHandshake, http, encryptedTls, tlsSeed: 0x91 }
+    });
+    addHop({
+      frameId: frameSeq, phase, direction: 'res', from: 'igw', to: 'client', status: 'modify', prevHop: r2,
+      summaryKo: 'IGW → 외부 클라이언트: 1:1 공인 IP 역변환(10.20.1.10 → 203.0.113.10) 완료',
+      actionLog: ['IGW 공인 IP 역변환 → 203.0.113.10', 'TTL 63 → 62'],
+      frameSpec: { kind: 'tcp', dstMac: devs.client.mac, srcMac: devs.igw.mac, srcIp: devs.igw.ip, dstIp: devs.client.ip, ttl: 62, srcPort: dstPort, dstPort: sport, seq, ack, flags, tlsHandshake, http, encryptedTls, tlsSeed: 0x91 }
+    });
+    return { ok: true };
+  }
+
+  // TCP 3-Way Handshake
+  if (!options.useKeepAlive) {
+    const syn = clientToAlb({ phase: 'TCP', summary: `TCP SYN (:${dstPort})`, flags: { SYN: true }, seq: seqC, ack: 0, checkAcl: true });
+    if (syn.aborted) {
+      return {
+        topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops,
+        responseSummary: { ok: false, status: null, statusText: 'VPC Inbound Blocked (' + syn.aborted + ')', headers: {}, body: syn.aborted === 'nacl-in' ? 'Subnet NACL 인바운드 443이 차단되어 있습니다. Subnet NACL 장비를 클릭해 허용하세요.' : 'ALB Security Group 인바운드 443이 차단되어 있습니다. Public ALB 장비를 클릭해 허용하세요.', rttMs: 3000, provenance: 'simulated', browserPreview: { title: 'ERR_CONNECTION_TIMED_OUT (VPC 차단)', html: '<p class="mini-err">VPC NACL 또는 Security Group 인바운드 규칙에 의해 SYN 패킷이 DROP되었습니다.</p>', cookies: [], cache: 'none' } },
+        deviceTablesAfter: devs
+      };
+    }
+    seqC += 1;
+    const synAck = albToClient({ phase: 'TCP', summary: 'TCP SYN-ACK 응답', flags: { SYN: true, ACK: true }, seq: seqS, ack: seqC });
+    if (synAck.aborted === 'nacl-out') {
+      return {
+        topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops,
+        responseSummary: {
+          ok: false, status: null, statusText: 'NACL Outbound Ephemeral Blocked (Timeout)',
+          headers: {}, body: '요청(SYN)은 ALB에 도달했지만, NACL은 무상태(Stateless)이므로 아웃바운드 임시포트(1024-65535)를 열지 않으면 응답(SYN-ACK)이 서브넷 출구에서 DROP됩니다. Subnet NACL을 클릭해 "아웃바운드 임시포트 허용"을 켜 보세요.',
+          rttMs: 3000, provenance: 'simulated',
+          browserPreview: { title: 'Stateless NACL 응답 차단 (타임아웃)', html: '<p class="mini-err"><b>VPC 단골 장애</b>: NACL 인바운드 443은 열렸지만 아웃바운드 임시포트(1024-65535)가 닫혀 응답 패킷만 DROP되었습니다.</p>', cookies: [], cache: 'none' }
+        },
+        deviceTablesAfter: devs
+      };
+    }
+    seqS += 1;
+    clientToAlb({ phase: 'TCP', summary: 'TCP ACK (연결 확립)', flags: { ACK: true }, seq: seqC, ack: seqS });
+  }
+
+  // TLS 1.3
+  if (https) {
+    clientToAlb({ phase: 'TLS', summary: `TLS 1.3 ClientHello (SNI=${url.host})`, flags: { PSH: true, ACK: true }, seq: seqC, ack: seqS, tlsHandshake: { kind: 'client_hello', sni: url.host } });
+    seqC += 64;
+    if (!devs.alb.cfg.tlsValid) {
+      albToClient({ phase: 'TLS', summary: 'TLS ServerHello + 만료 인증서', flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, tlsHandshake: { kind: 'server_hello', certCn: url.host, expired: true }, status: 'reject' });
+      return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: false, status: null, statusText: 'ERR_CERT_DATE_INVALID', headers: {}, body: 'Public ALB의 TLS 인증서가 만료되었습니다.', rttMs: 28, provenance: 'simulated' }, deviceTablesAfter: devs };
+    }
+    albToClient({ phase: 'TLS', summary: 'TLS 1.3 ServerHello + ACM 인증서', flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, tlsHandshake: { kind: 'server_hello', certCn: url.host, expired: false } });
+    seqS += 64;
+  }
+
+  // HTTP -> ALB -> Private API -> RDS
+  const reqOut = clientToAlb({ phase: 'HTTP', summary: `${https ? 'HTTPS ' : 'HTTP '}${method} ${url.path}`, flags: { PSH: true, ACK: true }, seq: seqC, ack: seqS, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https });
+  seqC += 120;
+
+  if (!devs.vpc_api.cfg.sgAllowAlb8080 || !devs.vpc_api.cfg.healthy) {
+    const errBody = JSON.stringify({ error: 'vpc_target_unreachable', message: 'Private API 서버 SG(:8080) 차단 또는 타깃 그룹 비정상 상태입니다.' }, null, 2);
+    albToClient({ phase: 'HTTP', summary: 'Public ALB → HTTP 502/503 반환', flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, status: 'reject', http: { isResponse: true, status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'application/json' }, body: errBody }, encryptedTls: https });
+    return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: false, status: 503, statusText: 'Service Unavailable', headers: { 'Content-Type': 'application/json' }, body: errBody, rttMs: 36, provenance: 'simulated', browserPreview: { title: '503 Service Unavailable (Private Target)', html: '<p class="mini-err">Private API 서버의 SG(ALB→8080)가 차단되었거나 헬스체크 실패 상태입니다.</p>', cookies: [], cache: 'none' } }, deviceTablesAfter: devs };
+  }
+
+  const upHdrs = { ...reqHeaders, 'X-Forwarded-For': devs.client.ip };
+  frameSeq++;
+  addHop({
+    frameId: frameSeq, phase: 'HTTP', direction: 'req', from: 'alb', to: 'vpc_api', status: 'modify', prevHop: reqOut.lastHop,
+    summaryKo: 'Public ALB → Private API(10.20.2.11:8080): TLS 종료 후 Private Subnet으로 중계',
+    actionLog: ['Public Subnet → Private Subnet 내부 VPC 라우팅', 'Private API Security Group(출처: ALB SG) TCP 8080 허용'],
+    frameSpec: { kind: 'tcp', dstMac: devs.vpc_api.mac, srcMac: devs.alb.mac, srcIp: devs.alb.ip, dstIp: devs.vpc_api.ip, ttl: 64, srcPort: 49100, dstPort: 8080, seq: 3000, ack: 1, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: upHdrs, body } }
+  });
+
+  const resp = mockBackendResponse(method, url.path, upHdrs, body, devs.vpc_api);
+  if (resp.needsDb && devs.rds.cfg.healthy) {
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'DB', direction: 'req', from: 'vpc_api', to: 'rds',
+      summaryKo: 'Private API → Private RDS(10.20.2.20:5432): Private Subnet 내부 SQL 조회',
+      actionLog: ['RDS Security Group(출처: API SG) TCP 5432 허용', resp.sql],
+      frameSpec: { kind: 'tcp', dstMac: devs.rds.mac, srcMac: devs.vpc_api.mac, srcIp: devs.vpc_api.ip, dstIp: devs.rds.ip, ttl: 64, srcPort: 53200, dstPort: 5432, seq: 7000, ack: 9000, flags: { PSH: true, ACK: true }, sql: resp.sql }
+    });
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'DB', direction: 'res', from: 'rds', to: 'vpc_api',
+      summaryKo: 'Private RDS → Private API: SQL 조회 결과 반환',
+      actionLog: ['Private Subnet 내부 DB 응답 완료'],
+      frameSpec: { kind: 'tcp', dstMac: devs.vpc_api.mac, srcMac: devs.rds.mac, srcIp: devs.rds.ip, dstIp: devs.vpc_api.ip, ttl: 64, srcPort: 5432, dstPort: 53200, seq: 9000, ack: 7060, flags: { PSH: true, ACK: true }, sql: 'ROW_RESULT OK (2 rows)' }
+    });
+  }
+
+  frameSeq++;
+  addHop({
+    frameId: frameSeq, phase: 'HTTP', direction: 'res', from: 'vpc_api', to: 'alb',
+    summaryKo: `Private API → Public ALB: HTTP ${resp.status} ${resp.statusText} 응답`,
+    actionLog: [`HTTP ${resp.status} ${resp.statusText}`],
+    frameSpec: { kind: 'tcp', dstMac: devs.alb.mac, srcMac: devs.vpc_api.mac, srcIp: devs.vpc_api.ip, dstIp: devs.alb.ip, ttl: 64, srcPort: 8080, dstPort: 49100, seq: 1, ack: 3120, flags: { PSH: true, ACK: true }, http: { isResponse: true, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body } }
+  });
+
+  const finalRes = albToClient({ phase: 'HTTP', summary: `HTTP ${resp.status} ${resp.statusText} 응답`, flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, http: { isResponse: true, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body }, encryptedTls: https });
+  if (finalRes.aborted === 'nacl-out') {
+    return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: false, status: null, statusText: 'NACL Outbound Ephemeral Blocked', headers: {}, body: 'Stateless NACL 아웃바운드 임시포트 차단으로 HTTP 응답이 DROP되었습니다.', rttMs: 3000, provenance: 'simulated' }, deviceTablesAfter: devs };
+  }
+  return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: resp.status >= 200 && resp.status < 400, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body, rttMs: 42, provenance: 'simulated', browserPreview: resp.preview || null }, deviceTablesAfter: devs };
+}
+
+async function runVlanDmzSimulation({ topology, devs, url, https, dstPort, method, reqHeaders, body, reqSpec, options }) {
+  const codec = window.NA.codec;
+  const hops = [];
+  let frameSeq = 0;
+  const sport = 53110;
+  let seqC = 3000, seqS = 7000;
+
+  function addHop({ frameId, phase, direction, from, to, summaryKo, actionLog, status = 'pass', frameSpec, prevHop }) {
+    const built = codec.buildFrame(frameSpec);
+    const ranges = codec.computeHopDiff(prevHop?.ranges || null, built.ranges);
+    const decryptedRanges = built.decryptedRanges ? codec.computeHopDiff(prevHop?.decryptedRanges || prevHop?.ranges || null, built.decryptedRanges) : null;
+    const hop = { hopIndex: hops.length, frameId, phase, direction, fromDevice: from, toDevice: to, summaryKo, actionLog: actionLog || [], status, provenance: { l2to6: 'model', l7: 'simulated' }, bytes: built.bytes, ranges, decryptedBytes: built.decryptedBytes || null, decryptedRanges };
+    hops.push(hop);
+    return hop;
+  }
+
+  function pcToDmz({ phase, summary, flags, seq, ack, tlsHandshake, http, encryptedTls, checkPolicy = false }) {
+    frameSeq++;
+    const h1 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'office_pc', to: 'acc_sw',
+      summaryKo: `사무실 PC(VLAN 10 Access) → L2 액세스 스위치: 태그 없는 일반 14B 이더넷 프레임 (${summary})`,
+      actionLog: ['Access 포트 진입: 802.1Q VLAN 태그 없음 (Untagged)', `Dst MAC=${devs.core_l3.mac} (VLAN 10 기본 게이트웨이 SVI)`],
+      frameSpec: { kind: 'tcp', dstMac: devs.core_l3.mac, srcMac: devs.office_pc.mac, srcIp: devs.office_pc.ip, dstIp: devs.dmz_srv.ip, ttl: 64, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    if (checkPolicy && !devs.acc_sw.cfg.trunkAllowVlan10) {
+      h1.status = 'drop';
+      h1.actionLog.push('차단! L2 스위치 Trunk 포트에 VLAN 10 허용이 빠져 프레임 DROP');
+      return { aborted: 'trunk-v10' };
+    }
+    const h2 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'acc_sw', to: 'core_l3', status: 'modify', prevHop: h1,
+      summaryKo: 'L2 액세스 스위치 → L3 코어 (Trunk): 4바이트 802.1Q VLAN 10 태그(0x8100 0x000a) 삽입!',
+      actionLog: ['802.1Q 태그 삽입: TPID=0x8100, VID=10 (이더넷 헤더 14B → 18B)', '하단 Hex Dump 오프셋 12..16에서 81 00 00 0a 확인'],
+      frameSpec: { kind: 'tcp', vlanId: 10, dstMac: devs.core_l3.mac, srcMac: devs.office_pc.mac, srcIp: devs.office_pc.ip, dstIp: devs.dmz_srv.ip, ttl: 64, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    if (checkPolicy && !devs.core_l3.cfg.interVlanEnabled) {
+      h2.status = 'drop';
+      h2.actionLog.push('차단! L3 코어 스위치의 Inter-VLAN 라우팅이 비활성화되어 VLAN 10 → 20 전달 불가');
+      return { aborted: 'intervlan-off' };
+    }
+    const h3 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'core_l3', to: 'dmz_fw', status: 'modify', prevHop: h2,
+      summaryKo: 'L3 코어 스위치 → DMZ 방화벽 (Trunk): Inter-VLAN 라우팅(VLAN 10 → VLAN 20, TTL -1)',
+      actionLog: ['SVI 라우팅: 10.30.10.0/24 → 10.30.20.0/24', '802.1Q 태그 교체: VID 10 (0x000a) → VID 20 (0x0014)', 'TTL 64 → 63, L2 MAC 교체'],
+      frameSpec: { kind: 'tcp', vlanId: 20, dstMac: devs.dmz_fw.mac, srcMac: devs.core_l3.mac, srcIp: devs.office_pc.ip, dstIp: devs.dmz_srv.ip, ttl: 63, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    if (checkPolicy && !devs.dmz_fw.cfg.allow443) {
+      h3.status = 'drop';
+      h3.actionLog.push('DMZ 방화벽 ACL 차단: VLAN 10 → VLAN 20 TCP 443 DROP');
+      return { aborted: 'dmz-fw' };
+    }
+    const h4 = addHop({
+      frameId: frameSeq, phase, direction: 'req', from: 'dmz_fw', to: 'dmz_srv', status: 'modify', prevHop: h3,
+      summaryKo: 'DMZ 방화벽 → 사내 API 서버 (VLAN 20 Access): 802.1Q 태그 제거 후 서버 전달',
+      actionLog: ['DMZ ACL 허용', 'Access 포트 출구: 802.1Q 태그 제거 (18B → 14B Untagged)', 'TTL 63 → 62'],
+      frameSpec: { kind: 'tcp', dstMac: devs.dmz_srv.mac, srcMac: devs.dmz_fw.mac, srcIp: devs.office_pc.ip, dstIp: devs.dmz_srv.ip, ttl: 62, srcPort: sport, dstPort, seq, ack, flags, tlsHandshake, http, encryptedTls }
+    });
+    return { lastHop: h4 };
+  }
+
+  function dmzToPc({ phase, summary, flags, seq, ack, tlsHandshake, http, encryptedTls }) {
+    frameSeq++;
+    const r1 = addHop({
+      frameId: frameSeq, phase, direction: 'res', from: 'dmz_srv', to: 'core_l3',
+      summaryKo: `사내 API 서버(VLAN 20) → L3 코어: ${summary} (VID 20 태그)`,
+      actionLog: ['VLAN 20 응답 송신 → SVI 게이트웨이(10.30.20.1)'],
+      frameSpec: { kind: 'tcp', vlanId: 20, dstMac: devs.core_l3.mac, srcMac: devs.dmz_srv.mac, srcIp: devs.dmz_srv.ip, dstIp: devs.office_pc.ip, ttl: 64, srcPort: dstPort, dstPort: sport, seq, ack, flags, tlsHandshake, http, encryptedTls, tlsSeed: 0x91 }
+    });
+    addHop({
+      frameId: frameSeq, phase, direction: 'res', from: 'core_l3', to: 'office_pc', status: 'modify', prevHop: r1,
+      summaryKo: 'L3 코어 → 사무실 PC(VLAN 10): Inter-VLAN 역라우팅(VID 20 → Untagged) 및 TTL -1',
+      actionLog: ['Inter-VLAN 역라우팅: VLAN 20 → VLAN 10', 'Access 출구 태그 제거 후 PC 전달 (TTL 64 → 63)'],
+      frameSpec: { kind: 'tcp', dstMac: devs.office_pc.mac, srcMac: devs.core_l3.mac, srcIp: devs.dmz_srv.ip, dstIp: devs.office_pc.ip, ttl: 63, srcPort: dstPort, dstPort: sport, seq, ack, flags, tlsHandshake, http, encryptedTls, tlsSeed: 0x91 }
+    });
+  }
+
+  if (!options.useKeepAlive) {
+    const syn = pcToDmz({ phase: 'TCP', summary: `TCP SYN (:${dstPort})`, flags: { SYN: true }, seq: seqC, ack: 0, checkPolicy: true });
+    if (syn.aborted) {
+      const msgMap = {
+        'trunk-v10': 'L2 액세스 스위치 Trunk 포트에서 VLAN 10이 허용되지 않아 802.1Q 프레임이 L3 코어로 전달되지 못했습니다. L2 액세스 스위치를 클릭해 "Trunk VLAN 10 허용"을 켜 보세요.',
+        'intervlan-off': 'L3 코어 스위치의 Inter-VLAN 라우팅이 꺼져 있어 VLAN 10과 VLAN 20 간 통신이 차단되었습니다.',
+        'dmz-fw': 'DMZ 방화벽에서 VLAN 10 → VLAN 20 TCP 443 포트가 차단되었습니다.'
+      };
+      return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: false, status: null, statusText: 'VLAN/DMZ Path Blocked (' + syn.aborted + ')', headers: {}, body: msgMap[syn.aborted], rttMs: 3000, provenance: 'simulated', browserPreview: { title: 'VLAN/DMZ 통신 차단', html: `<p class="mini-err">${msgMap[syn.aborted]}</p>`, cookies: [], cache: 'none' } }, deviceTablesAfter: devs };
+    }
+    seqC += 1;
+    dmzToPc({ phase: 'TCP', summary: 'TCP SYN-ACK', flags: { SYN: true, ACK: true }, seq: seqS, ack: seqC });
+    seqS += 1;
+    pcToDmz({ phase: 'TCP', summary: 'TCP ACK', flags: { ACK: true }, seq: seqC, ack: seqS });
+  }
+  if (https) {
+    pcToDmz({ phase: 'TLS', summary: `TLS 1.3 ClientHello (SNI=${url.host})`, flags: { PSH: true, ACK: true }, seq: seqC, ack: seqS, tlsHandshake: { kind: 'client_hello', sni: url.host } });
+    seqC += 64;
+    dmzToPc({ phase: 'TLS', summary: 'TLS 1.3 ServerHello + 사내 인증서', flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, tlsHandshake: { kind: 'server_hello', certCn: url.host, expired: false } });
+    seqS += 64;
+  }
+  pcToDmz({ phase: 'HTTP', summary: `${https ? 'HTTPS ' : 'HTTP '}${method} ${url.path}`, flags: { PSH: true, ACK: true }, seq: seqC, ack: seqS, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https });
+  seqC += 120;
+  const resp = mockBackendResponse(method, url.path, reqHeaders, body, devs.dmz_srv);
+  dmzToPc({ phase: 'HTTP', summary: `HTTP ${resp.status} ${resp.statusText}`, flags: { PSH: true, ACK: true }, seq: seqS, ack: seqC, http: { isResponse: true, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body }, encryptedTls: https });
+  return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, responseSummary: { ok: resp.status >= 200 && resp.status < 400, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body, rttMs: 9, provenance: 'simulated', browserPreview: resp.preview || null }, deviceTablesAfter: devs };
+}
+
 async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, options }) {
   const codec = window.NA.codec;
   const devs = buildDeviceState(topology, faultPreset, manualOverrides);
@@ -151,6 +423,13 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
   const reqHeaders = { Host: url.host, ...parseHeadersText(reqSpec.headers) };
   if (reqSpec.origin) reqHeaders.Origin = reqSpec.origin;
   const body = (method === 'POST' || method === 'PUT') ? (reqSpec.body || '') : '';
+
+  if (topology.id === 'cloud-vpc') {
+    return runCloudVpcSimulation({ topology, devs, url, https, dstPort, method, reqHeaders, body, reqSpec, options });
+  }
+  if (topology.id === 'vlan-dmz') {
+    return runVlanDmzSimulation({ topology, devs, url, https, dstPort, method, reqHeaders, body, reqSpec, options });
+  }
 
   const hops = [];
   let frameSeq = 0;

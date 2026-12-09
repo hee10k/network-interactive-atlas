@@ -1,0 +1,378 @@
+[
+  {
+    "id": "TRB-01",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "진단 프레임워크",
+    "title": "네트워크 장애 진단 4단계(이름→경로→포트→응용)",
+    "summary": "장애 신고를 받았을 때 추측하지 않고 1) 이름(DNS) → 2) 경로(IP/라우팅) → 3) 포트(TCP/방화벽) → 4) 응용(TLS/HTTP) 순으로 60초 안에 원인을 좁히는 플레이북입니다.",
+    "typ": "graph",
+    "simPreset": "web-standard",
+    "refs": "MDN_HTTP RFC9293 LINUX_NET",
+    "docsKeyword": "Network troubleshooting methodology / dig / ip route / nc / openssl / curl",
+    "groups": [
+      {
+        "id": "g-t1",
+        "label": "1단계: 이름 (DNS)",
+        "nodes": [
+          "diag_dns"
+        ],
+        "tone": "purple"
+      },
+      {
+        "id": "g-t2",
+        "label": "2단계: 경로 (L2/L3)",
+        "nodes": [
+          "diag_route"
+        ],
+        "tone": "amber"
+      },
+      {
+        "id": "g-t3",
+        "label": "3단계: 포트 (L4 TCP)",
+        "nodes": [
+          "diag_port"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-t4",
+        "label": "4단계: 보안·응용 (L6/L7)",
+        "nodes": [
+          "diag_app"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "diag_dns",
+      "diag_route",
+      "diag_port",
+      "diag_app"
+    ],
+    "edges": [
+      [
+        "diag_dns",
+        "diag_route",
+        "IP 확보 성공 → 경로·도달성 확인"
+      ],
+      [
+        "diag_route",
+        "diag_port",
+        "라우팅 정상 → TCP 포트 연결 확인"
+      ],
+      [
+        "diag_port",
+        "diag_app",
+        "3-Way 성공 → TLS 인증서·HTTP 응답 확인"
+      ]
+    ],
+    "chapter": "실무 장애에서 가장 시간을 많이 버리는 습관은 계층을 건너뛰며 추측으로 설정을 만지는 것입니다. 4단계 순서대로 자르면 매 단계마다 용의자 절반이 즉시 제거됩니다.\n\n#### 동작과 관계\n① **이름(DNS)**: `dig`로 도메인이 의도한 IP로 풀리는지 확인합니다. ② **경로(L2/L3)**: `ip route get`, `ip neigh`, `ping`/`traceroute`로 패킷이 나가는 인터페이스와 홉 단절 지점을 찾습니다. ③ **포트(L4)**: `nc -zv`와 서버 측 `ss -lntp`로 `timed out`(DROP)과 `refused`(RST)를 가릅니다. ④ **응용(L6/L7)**: `openssl s_client`와 `curl -v`로 인증서·SNI·HTTP 상태코드·CORS 헤더를 확정합니다.\n\n#### 핵심 구분\n상단 헤더의 `진단 표` 버튼을 누르면 이 4단계 명령 비교 표와 증상별 원인 표, 혼합 판단 문제를 언제든 한 화면에서 열어 볼 수 있습니다.",
+    "related": [
+      "TRB-02",
+      "TRB-03",
+      "TRB-04",
+      "TRB-05"
+    ]
+  },
+  {
+    "id": "TRB-02",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "장애 사례 1",
+    "title": "사례 1: 도메인은 실패하고 IP만 성공할 때 (DNS 진단)",
+    "summary": "IP 주소 직접 접속은 되는데 도메인 접속만 실패할 때 `/etc/resolv.conf`, DNS 캐시, `dig +trace`로 원인을 분리하는 절차입니다.",
+    "typ": "sequence",
+    "simPreset": "dns-nxdomain",
+    "refs": "RFC1035",
+    "docsKeyword": "NXDOMAIN vs SERVFAIL / /etc/resolv.conf / dig +trace / /etc/hosts",
+    "participants": [
+      "운영자 터미널",
+      "로컬 /etc/resolv.conf",
+      "재귀 DNS (198.51.100.53)",
+      "공용 DNS (8.8.8.8)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "1) /etc/resolv.conf의 nameserver·search 도메인 확인"
+      ],
+      [
+        0,
+        2,
+        "2) dig shop.example.test → NXDOMAIN 또는 SERVFAIL 관측"
+      ],
+      [
+        0,
+        3,
+        "3) dig @8.8.8.8 shop.example.test 교차 조회 (사내 DNS vs 공용 DNS 분리)"
+      ],
+      [
+        3,
+        0,
+        "공용 DNS는 정상(203.0.113.10) → 사내 DNS 포워더/캐시 장애 확정"
+      ],
+      [
+        0,
+        2,
+        "둘 다 NXDOMAIN → 권한 네임서버의 A/CNAME 레코드 누락 복구"
+      ]
+    ],
+    "stateRows": [
+      "호스트가 엉뚱한 nameserver나 잘못된 search 도메인을 보고 있지 않은지 확인",
+      "기본 DNS로 질의해 응답 코드가 NXDOMAIN(없음)인지 SERVFAIL(서버 오류)인지 판별",
+      "외부 공용 DNS(@8.8.8.8)에 직접 물어 사내 DNS만의 문제인지 전역 문제인지 분리",
+      "공용 DNS만 성공한다면 사내 DNS 리졸버·방화벽 UDP 53 경로를 점검",
+      "모두 NXDOMAIN이면 도메인 권한 DNS 영역에 A 레코드를 등록해 복구"
+    ],
+    "chapter": "`curl https://203.0.113.10`은 응답이 오는데 `curl https://shop.example.test`만 실패한다면 L2~L4 네트워크 경로는 100% 정상이며 DNS 이름 해석 구간에만 문제가 있습니다.\n\n#### 동작과 관계\n`dig` 출력의 `status` 값이 핵심 단서입니다. `NXDOMAIN`은 권한 서버에 해당 레코드가 없다는 뜻이고, `SERVFAIL`은 권한 서버가 응답하지 않거나 DNSSEC 검증이 깨졌다는 뜻이며, `connection timed out`은 UDP/TCP 53 자체가 방화벽에 막혔거나 DNS 서버가 꺼졌다는 뜻입니다.\n\n#### 핵심 구분\n리눅스 앱이 `/etc/hosts`를 먼저 보고 DNS를 조회하는 순서(`/etc/nsswitch.conf`) 때문에 `dig`는 정상인데 `curl`만 옛날 IP로 간다면 `/etc/hosts`에 오래된 테스트 IP가 남아 있지 않은지 꼭 확인해야 합니다.",
+    "related": [
+      "L7-01",
+      "L7-02",
+      "TRB-01"
+    ]
+  },
+  {
+    "id": "TRB-03",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "장애 사례 2",
+    "title": "사례 2: Connection refused vs Connection timed out",
+    "summary": "두 대표 L4 연결 오류를 만났을 때 `nc`, `ss`, `tcpdump`로 30초 만에 방화벽 DROP과 프로세스 미수신(RST)을 확정하는 플레이북입니다.",
+    "typ": "sequence",
+    "simPreset": "fw-block-443",
+    "refs": "RFC9293 LINUX_NET",
+    "docsKeyword": "Connection refused / Connection timed out / ss -lntp / tcpdump SYN RST",
+    "participants": [
+      "클라이언트 (nc -zv)",
+      "중간 방화벽 / SG / NACL",
+      "대상 서버 (ss · tcpdump)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "1) nc -zv -w 3 203.0.113.10 443 실행"
+      ],
+      [
+        1,
+        0,
+        "분류 A: 3초 대기 후 timed out → 방화벽 DROP 또는 NACL 아웃바운드 누락 의심"
+      ],
+      [
+        2,
+        0,
+        "분류 B: 즉시 refused → 대상 서버 tcpdump에 SYN 도착 + 커널이 RST 회신"
+      ],
+      [
+        2,
+        2,
+        "서버 측 ss -lntp 확인: 포트 미기동 또는 127.0.0.1 바인딩 발견 → 0.0.0.0 수정"
+      ],
+      [
+        1,
+        2,
+        "서버 tcpdump에 SYN 자체가 안 찍힘 → 앞단 방화벽/SG/라우팅 수정"
+      ]
+    ],
+    "stateRows": [
+      "3초 타임아웃으로 TCP 3-Way Handshake 성공·실패 유형을 먼저 분류",
+      "무응답 타임아웃이면 경로 단절, 방화벽 DROP, Stateless NACL 아웃바운드 차단 점검",
+      "즉시 Connection refused면 네트워크 경로는 정상이며 대상 포트 미수신(RST) 확정",
+      "대상 서버에서 ss -lntp로 프로세스 기동 여부와 0.0.0.0 vs 127.0.0.1 바인딩 확인",
+      "대상 서버 tcpdump에 SYN 자체가 안 보이면 서버 내부가 아니라 앞단 방화벽·라우팅 문제"
+    ],
+    "chapter": "서버에 접속해 `tcpdump -nn 'tcp port 443'`를 켜 둔 상태에서 클라이언트가 요청을 보내면, 장애 책임이 네트워크(방화벽·라우팅)인지 서버(프로세스·바인딩)인지 단 10초 만에 100% 결론이 납니다.\n\n#### 동작과 관계\n① 서버 `tcpdump`에 `SYN`이 **안 보이면** 앞단 라우터·방화벽·Security Group에서 막힌 것입니다. ② `SYN`은 보이는데 서버가 `RST`를 돌려보내면 프로세스가 꺼졌거나 `127.0.0.1`에만 떠 있는 것입니다. ③ 서버가 `SYN-ACK`를 보냈는데 클라이언트가 못 받는다면 Stateless NACL 아웃바운드 차단이나 비대칭 라우팅을 의심합니다.\n\n#### 핵심 구분\n라이브 시뮬레이터의 `장애 2(방화벽 DROP/REJECT)`와 `장애 8(VPC NACL 아웃바운드 차단)`을 번갈아 실행하면 세 가지 케이스의 패킷 차이를 직관적으로 익힐 수 있습니다.",
+    "related": [
+      "L4-07",
+      "SEC-05",
+      "LNX-06"
+    ]
+  },
+  {
+    "id": "TRB-04",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "장애 사례 3",
+    "title": "사례 3: TLS 인증서 오류(x509)와 SNI·체인 누락 진단",
+    "summary": "HTTPS 연결이 `x509` 오류로 실패할 때 만료, SAN 도메인 불일치, 중간 CA 체인 누락, SNI 미전송 4대 원인을 `openssl s_client`로 판별합니다.",
+    "typ": "sequence",
+    "simPreset": "tls-expired",
+    "refs": "RFC8446",
+    "docsKeyword": "openssl s_client -servername / x509 certificate expired / Intermediate CA chain",
+    "participants": [
+      "운영자 (openssl s_client)",
+      "L7 프록시 / 서버 (:443)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "1) openssl s_client -connect 203.0.113.10:443 -servername shop.example.test"
+      ],
+      [
+        1,
+        0,
+        "2) 서버 인증서 체인(depth=0, depth=1) 및 Verify return code 반환"
+      ],
+      [
+        0,
+        0,
+        "3) 오류 분기: code 10(만료) / code 21(중간 CA 체인 누락) / SAN 불일치 판별"
+      ],
+      [
+        0,
+        1,
+        "4) fullchain.pem 교체 또는 갱신 후 Verify return code: 0 (ok) 확인"
+      ]
+    ],
+    "stateRows": [
+      "-servername 옵션으로 정확한 SNI 도메인을 실어 실제 핸드셰이크 수행",
+      "서버가 내려 준 인증서 목록과 OpenSSL 검증 결과 코드를 확보",
+      "만료(notAfter), 중간 CA 체인 누락(unable to verify first cert), SAN 불일치 중 원인 특정",
+      "갱신된 fullchain 인증서 배포 후 return code 0 (ok)로 정상 복구 확인"
+    ],
+    "chapter": "브라우저에서는 되는데 `curl`이나 Java/Go 백엔드에서만 `x509: certificate signed by unknown authority` 오류가 난다면 거의 항상 **중간 CA 인증서 체인 누락** 때문입니다.\n\n#### 동작과 관계\n브라우저는 중간 CA가 빠져도 AIA 확장으로 알아서 내려받거나 캐시해 넘어가지만, CLI·백엔드 런타임은 서버가 `fullchain.pem`(리프 + 중간 CA)을 함께 내려 주지 않으면 즉시 검증 실패로 거절합니다. 또한 `openssl s_client` 실행 시 `-servername <도메인>`을 빼먹으면 기본 가상 호스트의 엉뚱한 인증서를 받아 오진할 수 있습니다.\n\n#### 핵심 구분\n인증서 만료(`notAfter` 경과)는 클라이언트 시스템 시계가 크게 틀어졌을 때도 똑같이 발생하므로, 단말 한 대에서만 만료 오류가 뜬다면 해당 장비의 NTP 시각 동기화부터 확인합니다.",
+    "related": [
+      "L7-03",
+      "L7-04",
+      "TRB-01"
+    ]
+  },
+  {
+    "id": "TRB-05",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "장애 사례 4",
+    "title": "사례 4: 리버스 프록시 502 Bad Gateway / 504 Timeout",
+    "summary": "클라이언트와 프록시 연결은 정상인데 프록시와 뒤쪽 백엔드 사이에서 터지는 502(즉시 실패)·503(헬스 0대)·504(처리 시간 초과)의 구분 진단입니다.",
+    "typ": "sequence",
+    "simPreset": "backend-down",
+    "refs": "RFC9110",
+    "docsKeyword": "HTTP 502 Bad Gateway vs 503 Service Unavailable vs 504 Gateway Timeout",
+    "participants": [
+      "클라이언트",
+      "L7 리버스 프록시 / ALB",
+      "백엔드 API 서버 (:8080)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "HTTPS 요청 정상 도착 (클라이언트↔프록시 TLS·TCP 정상)"
+      ],
+      [
+        1,
+        2,
+        "Case 502: 프록시가 API(:8080)로 연결했으나 RST/비정상 응답 즉시 수신"
+      ],
+      [
+        1,
+        0,
+        "프록시 → 클라이언트 HTTP 502 Bad Gateway 반환"
+      ],
+      [
+        1,
+        2,
+        "Case 504: API가 느린 DB 쿼리로 60초 이상 응답 없음 → 프록시 타임아웃"
+      ],
+      [
+        1,
+        0,
+        "프록시 → 클라이언트 HTTP 504 Gateway Timeout 반환"
+      ],
+      [
+        1,
+        0,
+        "Case 503: 헬스체크 통과 API 0대 → 프록시가 업스트림 시도 없이 즉시 503 반환"
+      ]
+    ],
+    "stateRows": [
+      "외부 클라이언트와 L7 프록시 사이의 DNS·방화벽·TLS는 모두 정상 통과",
+      "502: 백엔드 프로세스 크래시·OOMKilled·잘못된 포트·Keep-Alive 경합으로 업스트림 즉시 실패",
+      "프록시가 깨진 업스트림 대신 클라이언트에게 502 Bad Gateway 회신",
+      "504: 백엔드가 연결은 받았지만 프록시 read_timeout(예: 60초) 안에 응답을 못 줌",
+      "프록시가 기다리다 연결을 끊고 클라이언트에게 504 Gateway Timeout 회신",
+      "503: 타깃 그룹의 정상 백엔드가 0대이거나 과부하로 프록시가 즉시 거절"
+    ],
+    "chapter": "502, 503, 504 오류가 떴다는 것은 이미 **클라이언트 ↔ L7 프록시 구간(DNS, 외부 방화벽, 외부 TLS)은 통과했다**는 뜻이므로 외부 네트워크를 의심할 필요가 없습니다.\n\n#### 동작과 관계\n- **502 Bad Gateway**: 프록시가 백엔드에 연결하려다 즉시 거절(RST)당했거나, 백엔드가 응답 도중 죽어(OOMKilled 등) 깨진 HTTP를 받은 상태입니다.\n- **503 Service Unavailable**: 헬스체크를 통과한 정상 백엔드가 0대이거나 서버가 과부하로 요청을 일시 거부한 상태입니다.\n- **504 Gateway Timeout**: 백엔드와 연결은 되었으나 느린 SQL 쿼리·교착 상태(Deadlock) 때문에 프록시 대기 시간 안에 응답이 안 온 상태입니다.\n\n#### 핵심 구분\n간헐적 502가 뜬다면 백엔드의 HTTP Keep-Alive 타임아웃이 앞단 ALB/Nginx의 유휴 타임아웃보다 짧아, 프록시가 막 닫히는 소켓에 요청을 재사용하는 레이스 컨디션인지 확인합니다(백엔드 Keep-Alive를 프록시보다 길게 설정).",
+    "related": [
+      "L4-08",
+      "L7-09",
+      "TRB-03"
+    ]
+  },
+  {
+    "id": "TRB-06",
+    "part": "8. 실전 트러블슈팅 · 계층별 장애 진단 플레이북",
+    "scope": "장애 사례 5",
+    "title": "사례 5: MTU 블랙홀(큰 응답만 멈춤)과 비대칭 라우팅",
+    "summary": "ping과 짧은 요청은 잘 되는데 대용량 JSON이나 TLS 핸드셰이크에서만 연결이 멈추는 MTU 블랙홀(PMTUD 실패)과 비대칭 라우팅 장애 원리입니다.",
+    "typ": "sequence",
+    "refs": "RFC791 RFC9293",
+    "docsKeyword": "MTU Black Hole / PMTUD / ICMP Fragmentation Needed / TCP MSS Clamping / Asymmetric Routing",
+    "participants": [
+      "클라이언트 (MTU 1500)",
+      "VPN/VXLAN 터널 라우터 (MTU 1420)",
+      "방화벽 (ICMP Type 3 차단)",
+      "웹 서버 (MTU 1500)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        3,
+        "짧은 TCP SYN·작은 HTTP GET (100B) → 정상 통과!"
+      ],
+      [
+        3,
+        1,
+        "대용량 응답 (1500B, DF=1) 송신 → 터널 MTU 1420 초과!"
+      ],
+      [
+        1,
+        2,
+        "라우터가 패킷 폐기 + ICMP Type 3 Code 4(Fragmentation Needed) 송신"
+      ],
+      [
+        2,
+        2,
+        "오설정 방화벽이 모든 ICMP를 DROP → 서버가 MTU 축소 신호를 못 받음!"
+      ],
+      [
+        3,
+        1,
+        "서버가 1500B만 계속 재전송 → 연결 영구 멈춤 (MTU 블랙홀)"
+      ],
+      [
+        1,
+        3,
+        "해결: ICMP Type 3 Code 4 허용 또는 터널 경계 TCP MSS Clamping(1380B)"
+      ]
+    ],
+    "stateRows": [
+      "ping과 3-Way Handshake처럼 100B 미만의 작은 패킷은 정상 통과하므로 원인을 놓치기 쉬움",
+      "TLS 인증서나 큰 JSON 응답(1500B)이 DF=1 상태로 VPN/VXLAN(MTU 1420)에 부딪힘",
+      "터널 라우터가 '1420 이하로 줄여 보내라'고 ICMP Fragmentation Needed(Type 3 Code 4) 발송",
+      "지나치게 엄격한 방화벽이 ICMP 전체를 막아 PMTUD 신호가 서버에 전달되지 못함",
+      "서버는 유실로만 알고 1500B를 계속 재전송해 대용량 응답에서만 영구 타임아웃 발생",
+      "방화벽에서 ICMP Type 3 Code 4를 허용하거나 라우터에 TCP MSS Clamping 적용으로 완치"
+    ],
+    "chapter": "'ping도 되고 curl로 짧은 헬스체크도 되는데, 인증서가 큰 HTTPS나 5KB 이상 API 응답만 꼭 멈춘다'면 99% **MTU 블랙홀**입니다.\n\n#### 동작과 관계\nVPN, PPPoE, 클라우드 VXLAN 오버레이 구간은 캡슐화 헤더만큼 실제 MTU가 1500보다 작아집니다(예: 1420~1450B). 원래는 터널 라우터가 `ICMP Type 3 Code 4`를 보내 송신자가 패킷 크기를 줄이게 하지만(PMTUD), 방화벽이 모든 ICMP를 일괄 차단하면 이 신호가 사라져 큰 패킷만 영원히 버려집니다.\n\n#### 핵심 구분\n진단은 `ping -M do -s 1472 <대상IP>`(Linux) 또는 `ping -D -s 1472 <대상IP>`(macOS)로 DF 비트를 켠 채 크기를 줄여 가며 통과하는 최대 바이트를 찾아 확정합니다. 또한 Stateful 방화벽이 2대일 때 요청은 A, 응답은 B로 흐르는 **비대칭 라우팅**이 생기면 B 방화벽이 세션이 없다며 응답을 DROP하는 장애도 같은 방식으로 `tcpdump`로 잡습니다.",
+    "conceptCheck": {
+      "q": "VPN이나 VXLAN 오버레이 환경에서 ping과 짧은 요청은 성공하지만 대용량 HTTP 응답만 멈추는 MTU 블랙홀을 예방·해결하는 올바른 조치는?",
+      "c": [
+        "방화벽에서 ICMP Type 3 Code 4(Fragmentation Needed)를 허용하고, 터널 인터페이스 MTU 조정 또는 TCP MSS Clamping을 적용합니다.",
+        "DNS TTL을 0으로 설정합니다.",
+        "서버의 모든 포트를 127.0.0.1로 변경합니다."
+      ],
+      "a": 0,
+      "why": "PMTUD가 동작하도록 ICMP Fragmentation Needed를 허용하고 터널 경계에서 TCP MSS Clamping으로 세그먼트 크기를 안전 범위로 낮춰 주어야 합니다."
+    },
+    "related": [
+      "SEC-02",
+      "LNX-05",
+      "TRB-03"
+    ]
+  }
+]

@@ -51,13 +51,18 @@ def main() -> None:
             assert page.locator("#back").is_disabled() and page.locator("#forward").is_disabled()
             assert "L0-01" in page.title()
 
-            # Traverse all views in Chapter 1 (all 4 SVG types: graph, sequence, topology, packet)
+            # Traverse ALL 58 views across all 8 chapters (all 4 SVG types: graph, sequence, topology, packet)
             counts = page.evaluate("""() => {
-              let c = {views:0, nodes:0, edges:0, steps:0, fields:0, deploys:0};
+              let c = {views:0, nodes:0, edges:0, steps:0, fields:0, deploys:0, labs:0, checks:0};
               for (const vid of NA.data.order) {
                 NA.go(vid); c.views++;
                 const v = NA.state.view;
                 if (!document.querySelector('#world svg')) throw Error(vid + ' missing svg');
+                const hasLab = Boolean(document.querySelector('#detail-content .lab-card'));
+                const hasCheck = Boolean(document.querySelector('#detail-content [data-check-box]'));
+                if (!hasLab && !hasCheck) throw Error(vid + ' missing both lab and conceptCheck');
+                if (hasLab) c.labs++;
+                if (hasCheck) c.checks++;
                 if (v.typ === 'graph') {
                   for (const k of v.nodes) { NA.select({type:'node', key:k}, false); c.nodes++; }
                   for (let i = 0; i < v.edges.length; i++) { NA.select({type:'edge', key:String(i)}, false); c.edges++; }
@@ -71,7 +76,7 @@ def main() -> None:
               }
               return c;
             }""")
-            assert counts["views"] == 6 and counts["fields"] >= 10 and counts["steps"] == 10, counts
+            assert counts["views"] == 58 and counts["labs"] == 28 and counts["fields"] >= 40, counts
 
             # 2. Switch to Live Packet Simulator & verify full 6-stage lifecycle + TLS decrypt + Hex bidirectional highlight
             page.locator("#mode-sim").click()
@@ -104,22 +109,25 @@ def main() -> None:
             assert "X-Forwarded-For" in page.locator("#sim-layer-tree").inner_text()
             assert page.locator("#sim-layer-tree .diff-tag").count() >= 1
 
-            # 3. Verify all 7 one-click fault presets + live recovery via device drawer
+            # 3. Verify all 9 one-click fault presets (web-standard + cloud-vpc + vlan-dmz)
             expected_faults = [
-                ("dns-nxdomain", "NXDOMAIN"),
-                ("fw-block-443", "Connection timed out"),
-                ("ttl-exceeded", "ICMP Time Exceeded"),
-                ("backend-down", "503"),
-                ("tls-expired", "ERR_CERT_DATE_INVALID"),
-                ("cors-block", "CORS Blocked"),
-                ("arp-miss", "ARP Timeout"),
+                ("dns-nxdomain", "web-standard", "NXDOMAIN"),
+                ("fw-block-443", "web-standard", "Connection timed out"),
+                ("ttl-exceeded", "web-standard", "ICMP Time Exceeded"),
+                ("backend-down", "web-standard", "503"),
+                ("tls-expired", "web-standard", "ERR_CERT_DATE_INVALID"),
+                ("cors-block", "web-standard", "CORS Blocked"),
+                ("arp-miss", "web-standard", "ARP Timeout"),
+                ("vpc-nacl-ephemeral", "cloud-vpc", "NACL Outbound"),
+                ("vlan-trunk-mismatch", "vlan-dmz", "trunk-v10"),
             ]
-            for fid, needle in expected_faults:
+            for fid, expected_topo, needle in expected_faults:
                 page.select_option("#sim-fault-select", fid)
                 page.wait_for_function("NA.simUI.state.trace && NA.simUI.state.trace.hops.length > 0")
+                assert page.evaluate("NA.simUI.state.topology.id") == expected_topo, f"{fid}: wrong topo"
                 assert needle in page.locator("#sim-browser-card").inner_text(), f"{fid}: missing {needle}"
 
-            # Fix fw-block-443 directly inside Firewall device drawer and re-run -> HTTP 200
+            # 3a. Live recovery on web-standard (fw-block-443 -> enable 443 -> HTTP 200)
             page.locator("#sim-tab-browser").click()
             page.select_option("#sim-fault-select", "fw-block-443")
             assert "Connection timed out" in page.locator("#sim-browser-card").inner_text()
@@ -130,7 +138,39 @@ def main() -> None:
             page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
             page.locator("#sim-drawer-close").click()
 
-            # 4. REST API Console (POST /api/orders -> 201, GET /api/auth/me -> 401)
+            # 3b. Live recovery on cloud-vpc (vpc-nacl-ephemeral -> allow outbound ephemeral -> HTTP 200)
+            page.select_option("#sim-fault-select", "vpc-nacl-ephemeral")
+            assert "NACL Outbound" in page.locator("#sim-browser-card").inner_text()
+            page.locator("#sim-topology-svg [data-sim-device='nacl']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='nacl.allowEphemeralOutbound']").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
+            page.locator("#sim-drawer-close").click()
+
+            # 3c. Live recovery on vlan-dmz + real 4-byte 802.1Q VLAN tag (81 00 00 0a / 81 00 00 14) in Hex Dump
+            page.select_option("#sim-fault-select", "vlan-trunk-mismatch")
+            assert "trunk-v10" in page.locator("#sim-browser-card").inner_text()
+            page.locator("#sim-topology-svg [data-sim-device='acc_sw']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='acc_sw.trunkAllowVlan10']").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
+            page.locator("#sim-drawer-close").click()
+
+            # Inspect Trunk VLAN 10 hop and Inter-VLAN 20 hop bytes
+            v10_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.fromDevice==='acc_sw' && h.toDevice==='core_l3')")
+            v20_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.fromDevice==='core_l3' && h.toDevice==='dmz_fw')")
+            assert v10_idx >= 0 and v20_idx >= 0
+            page.evaluate("i => NA.simUI.setHop(i)", v10_idx)
+            page.locator("#sim-layer-tree .field-row[data-range-id='l2-vlan']").click()
+            hl_v10 = page.evaluate("[...document.querySelectorAll('#sim-hex-dump .hb.hl')].map(el => el.textContent).join(' ')")
+            assert hl_v10 == "81 00 00 0a", f"Expected 802.1Q VLAN 10 bytes, got {hl_v10}"
+            page.evaluate("i => NA.simUI.setHop(i)", v20_idx)
+            page.locator("#sim-layer-tree .field-row[data-range-id='l2-vlan']").click()
+            hl_v20 = page.evaluate("[...document.querySelectorAll('#sim-hex-dump .hb.hl')].map(el => el.textContent).join(' ')")
+            assert hl_v20 == "81 00 00 14", f"Expected 802.1Q VLAN 20 bytes, got {hl_v20}"
+
+            # 4. REST API Console (switch back to web-standard: POST /api/orders -> 201, GET /api/auth/me -> 401)
+            page.select_option("#sim-topo-select", "web-standard")
             page.select_option("#sim-fault-select", "normal")
             page.select_option("#sim-req-preset", "rest-post-order")
             assert "HTTP 201" in page.locator("#sim-browser-card").inner_text()
@@ -156,29 +196,36 @@ def main() -> None:
             page.wait_for_function("NA.simUI.state.trace.responseSummary.provenance === 'cors-blocked'")
             assert "CORS" in page.locator("#sim-browser-card").inner_text()
 
-            # 6. Unified Browser History across Atlas <-> Simulator
+            # 6. Unified Browser History & Atlas -> Simulator deep links (SEC-04 -> cloud-vpc, L2-05 -> vlan-dmz)
             hpage = browser.new_page(viewport={"width": 1440, "height": 960})
             hpage.on("pageerror", lambda e: errors.append(str(e)))
             hpage.goto((ROOT / "index.html").as_uri())
             hpage.wait_for_function("NA.state.view.id === 'L0-01'")
-            hpage.locator("#nav [data-go='L0-04']").click()
-            assert hpage.evaluate("NA.state.view.id") == "L0-04"
-            hpage.locator("#mode-sim").click()
-            hpage.wait_for_function("NA.state.mode === 'sim'")
-            hpage.select_option("#sim-fault-select", "fw-block-443")
+            hpage.locator("#nav [data-go='SEC-04']").click()
+            assert hpage.evaluate("NA.state.view.id") == "SEC-04"
+            hpage.locator("#open-in-sim").click()
+            hpage.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.topology.id === 'cloud-vpc'")
             hpage.go_back()
-            hpage.wait_for_function("NA.state.mode === 'sim' && NA.state.simState.faultId === 'normal'")
+            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'SEC-04'")
+            hpage.locator("#nav [data-go='L2-05']").click()
+            hpage.locator("#open-in-sim").click()
+            hpage.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.topology.id === 'vlan-dmz'")
             hpage.go_back()
-            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-04'")
-            hpage.go_back()
-            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-01'")
+            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L2-05'")
             hpage.go_forward()
-            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-04'")
+            hpage.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.topology.id === 'vlan-dmz'")
             hpage.close()
 
-            # 7. WCAG AA Accessibility audit (skip link, modal closedby & focus restore, tables, unlabeled buttons)
+            # 7. Search (Korean alias -> glossary term modal) & Diagnostics modal (6 tables + 6 mixed drills) + WCAG AA audit
             page.locator("#mode-atlas").click()
             page.wait_for_function("NA.state.mode === 'atlas'")
+            page.locator("#search-open").click()
+            page.locator("#query").fill("네이클")
+            assert "Security Group vs NACL" in page.locator("#results").inner_text()
+            page.locator("#results button[data-term-modal='Security Group vs NACL']").click()
+            assert "Stateless" in page.locator("#modal-body").inner_text()
+            page.locator("#modal-close").click()
+
             assert page.locator("a.skip-link[href='#main-anchor']").count() == 1
             assert page.locator("#modal[closedby='any'][aria-labelledby='modal-title']").count() == 1
             unlabeled = page.evaluate("""() => [...document.querySelectorAll('button')].filter(b => {
@@ -188,10 +235,11 @@ def main() -> None:
               return !txt && !b.getAttribute('aria-label');
             }).map(b => b.id || b.outerHTML.slice(0, 60))""")
             assert not unlabeled, unlabeled
+
             page.locator("#diag-open").focus()
             page.locator("#diag-open").click()
-            assert page.locator("#modal .table-wrapper[role='region'][tabindex='0']").count() >= 2
-            assert page.locator("#modal .diag-table th[scope='col']").count() >= 7
+            assert page.locator("#modal .table-wrapper[role='region'][tabindex='0']").count() == 6
+            assert page.locator("#modal .quiz-box[data-mixed-idx]").count() == 6
             page.locator("#modal-close").click()
             assert page.evaluate("document.activeElement && document.activeElement.id") == "diag-open"
 

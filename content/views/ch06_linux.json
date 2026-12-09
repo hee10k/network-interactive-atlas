@@ -1,0 +1,385 @@
+[
+  {
+    "id": "LNX-01",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "커널 내부 구조",
+    "title": "Linux 커널 네트워크 스택: NIC→Ring Buffer→netfilter→소켓",
+    "summary": "외부 프레임이 Linux 서버의 NIC에 도착해 DMA 링 버퍼, sk_buff, netfilter 방화벽/라우팅을 거쳐 앱 소켓 버퍼에 도달하는 커널 데이터패스입니다.",
+    "typ": "graph",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Linux network stack / sk_buff / Ring Buffer / NAPI / SoftIRQ / Socket buffer",
+    "groups": [
+      {
+        "id": "g-hw",
+        "label": "하드웨어 · 드라이버",
+        "nodes": [
+          "nic_rx",
+          "ring_buf"
+        ],
+        "tone": "slate"
+      },
+      {
+        "id": "g-kern",
+        "label": "Linux 커널 네트워크 스택 (sk_buff)",
+        "nodes": [
+          "kern_ip_nf",
+          "kern_tcp_buf"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-usr",
+        "label": "사용자 공간 프로세스",
+        "nodes": [
+          "app_proc"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "nic_rx",
+      "ring_buf",
+      "kern_ip_nf",
+      "kern_tcp_buf",
+      "app_proc"
+    ],
+    "edges": [
+      [
+        "nic_rx",
+        "ring_buf",
+        "DMA 복사 + 하드웨어 IRQ"
+      ],
+      [
+        "ring_buf",
+        "kern_ip_nf",
+        "NAPI SoftIRQ(NET_RX) → sk_buff"
+      ],
+      [
+        "kern_ip_nf",
+        "kern_tcp_buf",
+        "netfilter 통과 + 라우팅 판정"
+      ],
+      [
+        "kern_tcp_buf",
+        "app_proc",
+        "epoll 알림 → read()/recv() 복사"
+      ]
+    ],
+    "chapter": "서버 성능 튜닝이나 대량 패킷 드롭 장애를 해결하려면 패킷이 Linux 커널 안의 어느 버퍼를 거쳐 앱까지 올라오는지 알아야 합니다.\n\n#### 동작과 관계\nNIC가 프레임을 수신하면 DMA로 커널 메모리의 RX Ring Buffer에 복사하고 인터럽트(IRQ)를 올립니다. 커널의 `ksoftirqd`(NAPI SoftIRQ)가 패킷을 꺼내 `sk_buff` 구조체로 만든 뒤 L2/L3 헤더와 `netfilter`(방화벽·NAT)를 통과시켜 소켓 수신 버퍼(`rmem`)에 쌓습니다. 대기하던 애플리케이션(Nginx, Java, Go)이 `epoll` 알림을 받아 `read()`로 사용자 공간에 읽어 갑니다.\n\n#### 핵심 구분\nNIC RX Ring이 작거나 CPU SoftIRQ가 포화되면 NIC 드롭(`ethtool -S`의 `rx_missed_errors`)이 늘고, 앱이 느려서 소켓 버퍼를 못 비우면 TCP Zero Window나 `Recv-Q` 적체(`ss -nti`)가 나타납니다.",
+    "conceptCheck": {
+      "q": "Linux 서버에서 `ss -lnt`를 조회했더니 LISTEN 소켓의 `Recv-Q`가 `Send-Q`(백로그 한도)까지 가득 차 있으며 간헐적 연결 타임아웃이 발생합니다. 가장 유력한 원인은?",
+      "c": [
+        "애플리케이션이 accept()로 들어오는 연결을 제때 수락하지 못해 커널의 Accept Queue가 넘치고 있습니다.",
+        "이더넷 케이블의 색상이 잘못되었습니다.",
+        "DNS 루트 서버가 응답하지 않습니다."
+      ],
+      "a": 0,
+      "why": "LISTEN 소켓에서 Recv-Q는 완료된 TCP 연결이 앱의 accept()를 기다리는 큐 크기이므로, 앱 처리 지연이나 somaxconn 백로그 부족을 점검해야 합니다."
+    },
+    "related": [
+      "LNX-02",
+      "LNX-03",
+      "LNX-06"
+    ]
+  },
+  {
+    "id": "LNX-02",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "명령 체계",
+    "title": "ip 명령 체계(ip link·ip addr·ip route·ip neigh)",
+    "summary": "구식 ifconfig·route·arp를 대체한 현대 Linux 표준 iproute2 명령 4가지를 OSI 계층(L1/L2/L3)에 대응시켜 정리합니다.",
+    "typ": "graph",
+    "refs": "LINUX_NET",
+    "docsKeyword": "iproute2 / ip link / ip addr / ip route / ip neigh",
+    "groups": [
+      {
+        "id": "g-l2cmd",
+        "label": "L1 · L2 계층 조회/제어",
+        "nodes": [
+          "cmd_iplink",
+          "cmd_ipneigh"
+        ],
+        "tone": "slate"
+      },
+      {
+        "id": "g-l3cmd",
+        "label": "L3 IP · 라우팅 조회/제어",
+        "nodes": [
+          "cmd_ipaddr",
+          "cmd_iproute"
+        ],
+        "tone": "blue"
+      }
+    ],
+    "nodes": [
+      "cmd_iplink",
+      "cmd_ipneigh",
+      "cmd_ipaddr",
+      "cmd_iproute"
+    ],
+    "edges": [
+      [
+        "cmd_iplink",
+        "cmd_ipneigh",
+        "인터페이스 UP 후 이웃 MAC(ARP) 학습"
+      ],
+      [
+        "cmd_iplink",
+        "cmd_ipaddr",
+        "NIC에 IPv4/IPv6 CIDR 주소 바인딩"
+      ],
+      [
+        "cmd_ipaddr",
+        "cmd_iproute",
+        "할당된 서브넷 경로 자동 생성 + default via"
+      ]
+    ],
+    "chapter": "최신 Linux 서버와 컨테이너 이미지에는 구식 `ifconfig`나 `netstat`이 아예 설치되어 있지 않은 경우가 많아 `ip`(iproute2)와 `ss`가 필수 표준입니다.\n\n#### 동작과 관계\n`ip link`는 NIC의 L1/L2 상태(`UP`/`LOWER_UP`, MAC, MTU, 통계)를, `ip neigh`는 ARP/NDP 이웃 캐시(`REACHABLE`/`FAILED`)를, `ip addr`은 인터페이스에 할당된 IPv4/IPv6 주소를, `ip route`는 라우팅 테이블과 특정 목적지 경로 판정(`ip route get`)을 담당합니다.\n\n#### 핵심 구분\n`-br`(brief) 옵션을 붙이면(`ip -br addr`, `ip -br link`) 수많은 인터페이스가 있는 쿠버네티스 노드에서도 이름·상태·IP만 한 줄씩 깔끔하게 요약해 볼 수 있습니다.",
+    "related": [
+      "LNX-01",
+      "LNX-04",
+      "LNX-06"
+    ]
+  },
+  {
+    "id": "LNX-03",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "동작 흐름",
+    "title": "Linux netfilter 5대 훅과 iptables/nftables·conntrack",
+    "summary": "Linux 커널 안에서 패킷이 로컬 수신(INPUT)될지 다른 인터페이스로 중계(FORWARD)될지 분기하며 NAT와 방화벽을 적용하는 5대 훅 흐름입니다.",
+    "typ": "sequence",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Linux netfilter hooks / PREROUTING INPUT FORWARD OUTPUT POSTROUTING / conntrack / nftables",
+    "participants": [
+      "NIC 수신",
+      "PREROUTING (DNAT/conntrack)",
+      "라우팅 판정",
+      "INPUT / FORWARD (Filter)",
+      "POSTROUTING (SNAT/MASQUERADE)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "패킷 진입 → conntrack 세션 조회 & DNAT(PREROUTING)"
+      ],
+      [
+        1,
+        2,
+        "목적지 IP가 내 호스트인가? (로컬 vs 타 호스트)"
+      ],
+      [
+        2,
+        3,
+        "로컬 목적지 → INPUT 훅(방화벽) → 로컬 소켓 전달"
+      ],
+      [
+        2,
+        3,
+        "타 호스트(컨테이너/라우터) → FORWARD 훅(ip_forward=1 필요)"
+      ],
+      [
+        3,
+        4,
+        "출구 POSTROUTING 훅: SNAT / MASQUERADE 적용 후 송출"
+      ]
+    ],
+    "stateRows": [
+      "NIC 수신 직후 PREROUTING에서 conntrack 추적 및 목적지 주소 변환(DNAT) 수행",
+      "커널 라우팅 테이블로 이 호스트 자신이 목적지인지, 다른 곳으로 넘길지 분기",
+      "내 호스트 프로세스용 패킷은 INPUT 체인의 방화벽 규칙 검사 후 앱으로 전달",
+      "Docker/K8s Pod나 라우터 중계 패킷은 ip_forward=1일 때 FORWARD 체인 통과",
+      "외부로 나가기 직전 POSTROUTING에서 출발지 SNAT/MASQUERADE 변환 후 송출"
+    ],
+    "chapter": "Docker 브리지 NAT, 쿠버네티스 `kube-proxy`의 ClusterIP 변환, Linux 호스트 방화벽(`ufw`, `firewalld`, `iptables`, `nftables`)이 모두 이 5대 netfilter 훅 위에서 동작합니다.\n\n#### 동작과 관계\n수신 패킷은 `PREROUTING`(DNAT) → 라우팅 판정을 거쳐 내 서버용이면 `INPUT`, 남에게 넘기는 중계용이면 `FORWARD` → `POSTROUTING`(SNAT)으로 흐릅니다. 내 서버 프로세스가 직접 보내는 패킷은 `OUTPUT` → `POSTROUTING`을 지납니다. `conntrack` 테이블이 `ESTABLISHED,RELATED` 상태를 기억하므로 응답 패킷은 매번 모든 규칙을 다시 훑지 않고 빠르게 역변환됩니다.\n\n#### 핵심 구분\n호스트를 라우터나 쿠버네티스 노드로 쓰는데 중계 통신이 막힌다면 `sysctl net.ipv4.ip_forward`가 `1`인지, 그리고 `FORWARD` 체인 기본 정책이 `DROP`이 아닌지 확인해야 합니다.",
+    "related": [
+      "LNX-04",
+      "LNX-05",
+      "L3-06"
+    ]
+  },
+  {
+    "id": "LNX-04",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "가상화 배치",
+    "title": "Network Namespace(ip netns), veth 페어, Linux Bridge",
+    "summary": "컨테이너 네트워크의 진짜 실체인 Linux Network Namespace 격리, 가상 랜선(veth pair), 가상 스위치(Linux Bridge)의 연결 구조입니다.",
+    "typ": "topology",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Linux Network Namespace (ip netns) / veth pair / Linux bridge",
+    "nodes": [],
+    "layout": [
+      [
+        "Container / Pod A (netns-a)",
+        [
+          "독립 lo · 독립 라우팅 테이블 · 독립 iptables",
+          "eth0 (10.244.1.10/24) ← veth 끝단 A"
+        ],
+        "client"
+      ],
+      [
+        "Container / Pod B (netns-b)",
+        [
+          "완전히 분리된 소켓·포트 공간 (8080 중복 가능)",
+          "eth0 (10.244.1.11/24) ← veth 끝단 B"
+        ],
+        "client"
+      ],
+      [
+        "호스트 Root Namespace · Linux Bridge (br0)",
+        [
+          "veth-a ↔ br0 ↔ veth-b (가상 L2 스위치)",
+          "br0 IP: 10.244.1.1/24 (컨테이너 기본 게이트웨이)"
+        ],
+        "edge"
+      ],
+      [
+        "호스트 물리 NIC (eth0) + netfilter",
+        [
+          "ip_forward=1 · MASQUERADE(SNAT)",
+          "외부 노드 및 인터넷 통신 경로"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "컨테이너가 별도 OS 커널 없이도 저마다 고유 IP와 80번 포트를 가질 수 있는 이유는 커널이 네트워크 스택만 논리적으로 복제해 주는 Network Namespace 덕분입니다.",
+    "chapter": "Docker나 쿠버네티스 Pod의 네트워크는 마법이 아니라 Linux 커널의 세 가지 기본 부품(`netns`, `veth`, `bridge`)을 조합한 결과입니다.\n\n#### 동작과 관계\n각 컨테이너는 독립된 **Network Namespace**를 받아 자기만의 인터페이스·IP·포트·라우팅 테이블을 갖습니다. 이 격리된 공간을 호스트와 잇기 위해 양 끝이 짝으로 묶인 가상 이더넷 케이블(**veth pair**)을 만들어 한쪽은 컨테이너 안(`eth0`)에 넣고 반대쪽은 호스트의 가상 L2 스위치(**Linux Bridge**, 예: `docker0`, `cni0`)에 꽂습니다.\n\n#### 핵심 구분\n같은 노드의 컨테이너 A와 B가 통신할 때는 브리지(`br0`)에서 L2 스위칭만으로 즉시 전달되고, 외부 인터넷이나 다른 노드로 나갈 때만 호스트의 L3 라우팅과 NAT/오버레이를 거칩니다.",
+    "conceptCheck": {
+      "q": "한 Linux 호스트 위에서 Nginx 컨테이너 2개가 동시에 포트 80을 충돌 없이 열 수 있게 해 주는 커널 격리 기능은 무엇인가요?",
+      "c": [
+        "Network Namespace (각 컨테이너에 독립된 인터페이스·라우팅·포트 공간 제공)",
+        "DNS TTL 캐시",
+        "ICMP Redirect"
+      ],
+      "a": 0,
+      "why": "각 컨테이너가 독립된 Network Namespace를 가지므로 서로 다른 IP와 포트 테이블을 사용해 포트 80을 충돌 없이 바인딩할 수 있습니다."
+    },
+    "related": [
+      "LNX-05",
+      "LNX-03",
+      "LNX-02"
+    ]
+  },
+  {
+    "id": "LNX-05",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "클러스터 연결",
+    "title": "컨테이너 브리지 네트워크와 쿠버네티스 CNI·VXLAN 연결",
+    "summary": "단일 호스트 Docker 브리지에서 여러 노드를 잇는 쿠버네티스 CNI(Calico/Flannel VXLAN 오버레이)와 Service DNAT로 확장되는 전체 그림입니다.",
+    "typ": "topology",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Docker bridge / Kubernetes CNI / VXLAN UDP 4789 / Calico / kube-proxy",
+    "nodes": [],
+    "layout": [
+      [
+        "Worker Node A (Node IP 10.10.20.11)",
+        [
+          "Pod A (10.244.1.10) ↔ veth ↔ 호스트 커널",
+          "kube-proxy 규칙: Service VIP → 원격 Pod IP DNAT"
+        ],
+        "client"
+      ],
+      [
+        "CNI 오버레이 캡슐화 (VXLAN · UDP 4789)",
+        [
+          "내부 Pod 프레임(10.244.1.10→10.244.2.10)을",
+          "외부 Node IP 패킷(10.10.20.11→10.10.20.12)으로 감쌈"
+        ],
+        "transit"
+      ],
+      [
+        "물리/클라우드 Underlay 네트워크",
+        [
+          "노드 IP(10.10.20.x)만 라우팅 (Pod CIDR 몰라도 됨)",
+          "주의: VXLAN 50B 헤더 때문에 내부 MTU 1450 조정"
+        ],
+        "edge"
+      ],
+      [
+        "Worker Node B (Node IP 10.10.20.12)",
+        [
+          "VXLAN 역캡슐화 → 원래 Pod 패킷 복원",
+          "veth 통해 목적지 Pod B (10.244.2.10) 전달"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "자매 프로젝트인 Kubernetes Interactive Atlas에서 다루는 Pod 네트워킹(DYN-09, DYN-11)이 바로 여기 Linux netns·veth·netfilter·VXLAN 캡슐화 원리 위에서 그대로 동작합니다.",
+    "chapter": "단일 서버의 Docker 컨테이너는 호스트 브리지 하나로 충분하지만, 여러 대의 Worker 노드에 흩어진 쿠버네티스 Pod들이 서로 고유 IP로 직접 통신하려면 CNI 플러그인이 필요합니다.\n\n#### 동작과 관계\nPod A(10.244.1.10)가 다른 노드의 Pod B(10.244.2.10)로 패킷을 보내면, 물리 네트워크 스위치는 Pod 대역(10.244.x.x)을 모르므로 CNI(VXLAN 모드)가 내부 이더넷 프레임 전체를 외부 UDP 4789 + 노드 IP 패킷으로 한 번 더 감싸(오버레이 캡슐화) 보냅니다. 목적지 노드가 겉봉투를 벗겨(역캡슐화) Pod B의 `veth`로 넘겨 줍니다.\n\n#### 핵심 구분\nVXLAN 캡슐화 헤더가 약 50바이트를 차지하므로 물리 망 MTU가 1500이면 CNI 인터페이스 MTU를 1450으로 낮추어야 큰 응답만 멈추는 MTU 블랙홀을 예방할 수 있습니다.",
+    "conceptCheck": {
+      "q": "같은 Worker 노드 안의 Pod끼리는 통신이 잘 되는데 서로 다른 노드의 Pod끼리만 타임아웃될 때(VXLAN CNI 환경) 우선 점검해야 할 항목은?",
+      "c": [
+        "노드 간 방화벽/Security Group에서 VXLAN 터널 포트(UDP 4789) 허용 여부와 CNI 에이전트·MTU 설정",
+        "브라우저의 localStorage 용량",
+        "PostgreSQL 테이블 인덱스"
+      ],
+      "a": 0,
+      "why": "동일 노드 통신이 정상이라면 Pod와 로컬 veth는 정상이므로, 노드 간 오버레이 터널 포트(UDP 4789) 방화벽과 CNI 라우팅·MTU를 확인해야 합니다."
+    },
+    "related": [
+      "LNX-04",
+      "TRB-06",
+      "SEC-02"
+    ]
+  },
+  {
+    "id": "LNX-06",
+    "part": "6. Linux 네트워킹 · 커널 데이터패스, 소켓, 방화벽, 컨테이너",
+    "scope": "호스트 진단 도구",
+    "title": "ss·lsof·tcpdump로 소켓과 실제 패킷 진단하기",
+    "summary": "Linux 장애 현장에서 프로세스의 수신 소켓(`ss`), 열린 파일/포트(`lsof`), 실제 회선 패킷(`tcpdump`)을 3단 콤보로 확정 진단하는 방법입니다.",
+    "typ": "graph",
+    "refs": "LINUX_NET",
+    "docsKeyword": "ss -lntp / lsof -i / tcpdump -e -nn / BPF filter",
+    "groups": [
+      {
+        "id": "g-sock",
+        "label": "호스트 소켓·프로세스 관측",
+        "nodes": [
+          "tool_ss",
+          "tool_lsof"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-wire",
+        "label": "실제 회선 패킷 확정 관측",
+        "nodes": [
+          "tool_tcpdump",
+          "tool_pcap"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "tool_ss",
+      "tool_lsof",
+      "tool_tcpdump",
+      "tool_pcap"
+    ],
+    "edges": [
+      [
+        "tool_ss",
+        "tool_lsof",
+        "포트 점유 PID·바인딩 주소 교차 확인"
+      ],
+      [
+        "tool_ss",
+        "tool_tcpdump",
+        "포트는 열렸는데 통신 안 되면 실제 패킷 캡처"
+      ],
+      [
+        "tool_tcpdump",
+        "tool_pcap",
+        "-w capture.pcap 저장 → Wireshark 정밀 분석"
+      ]
+    ],
+    "chapter": "애플리케이션 로그에 아무것도 안 찍힐 때 '패킷이 아예 서버 NIC에 도착하지 않았는지, 도착했는데 방화벽·앱이 거절했는지'를 100% 확정하는 도구가 `ss`와 `tcpdump`입니다.\n\n#### 동작과 관계\n먼저 `ss -lntp`로 프로세스가 정확한 포트와 인터페이스(`0.0.0.0` vs `127.0.0.1`)에 LISTEN 중인지 보고, `ss -tan`으로 `SYN-RECV`·`TIME-WAIT`·`CLOSE-WAIT` 폭주 여부를 확인합니다. 그다음 `sudo tcpdump -i any -nn 'host 203.0.113.10 and port 443'`로 실제 회선에 SYN이 들어오는지, 응답(SYN-ACK 또는 RST)이 나가는지 보면 책임 소재(네트워크 vs 서버 앱)가 즉시 확정됩니다.\n\n#### 핵심 구분\n`tcpdump`에 `-nn`을 빼먹으면 모든 IP와 포트를 역방향 DNS 조회하느라 출력이 느려지므로 실무에서는 항상 `-nn`을 붙이는 습관이 중요합니다.",
+    "related": [
+      "LNX-01",
+      "TRB-01",
+      "TRB-03"
+    ]
+  }
+]

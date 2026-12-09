@@ -70,7 +70,8 @@ function renderTopologySvg() {
     );
   }
 
-  // Links
+  // Links (draw lines under devices, labels on top with crisp pill badges)
+  const linkLabels = [];
   for (const l of topo.links) {
     const a = devById[l.from];
     const b = devById[l.to];
@@ -80,13 +81,22 @@ function renderTopologySvg() {
     const isActive = hop && ((hop.fromDevice === l.from && hop.toDevice === l.to) || (hop.fromDevice === l.to && hop.toDevice === l.from));
     const isErr = isActive && (hop.status === 'drop' || hop.status === 'reject');
     const cls = isErr ? 'sim-link-error' : isActive ? 'sim-link-active' : '';
-    out.push(
-      `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="2" class="${cls}"/>`,
-      `<text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 6}" font-size="10" font-weight="600" text-anchor="middle" fill="#475569">${esc(l.label)}</text>`
-    );
+    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="2" class="${cls}"/>`);
+    if (!isActive && l.label) {
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      const ly = Math.abs(y1 - y2) < 18 ? (a.y + a.h + 15) : (my - 7);
+      const pw = Math.min(132, l.label.length * 6.2 + 12);
+      linkLabels.push(
+        `<g pointer-events="none">` +
+        `<rect x="${(mx - pw / 2).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${pw.toFixed(1)}" height="15" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="0.8"/>` +
+        `<text x="${mx.toFixed(1)}" y="${(ly + 1).toFixed(1)}" font-size="9.5" font-weight="600" text-anchor="middle" fill="#475569">${esc(l.label)}</text></g>`
+      );
+    }
   }
 
-  // Direct hop overlay arrow if hop jumps across devices (e.g. FW->NAT reverse or Proxy->PC CORS)
+  // Active hop overlay line (behind device boxes) + animated packet pill (on top)
+  let pktOverlay = '';
   if (hop && devById[hop.fromDevice] && devById[hop.toDevice]) {
     const a = devById[hop.fromDevice];
     const b = devById[hop.toDevice];
@@ -95,22 +105,27 @@ function renderTopologySvg() {
     const err = hop.status === 'drop' || hop.status === 'reject';
     const col = err ? '#b91c1c' : hop.direction === 'res' ? '#0f7061' : '#1e56b5';
     const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3.2" stroke-dasharray="${err ? '6 4' : ''}" marker-end="url(#sim-arr)"/>`);
+    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3.2" stroke-dasharray="${err ? '6 4' : ''}" marker-end="url(#sim-arr)" pointer-events="none"/>`);
     const tag = `${hop.phase}${err ? ' ✕' : hop.direction === 'res' ? ' ◀' : ' ▶'}`;
-    out.push(
-      `<g class="sim-pkt-dot" transform="translate(${mx},${my})">` +
+    pktOverlay =
+      `<g class="sim-pkt-dot" transform="translate(${mx},${my})" pointer-events="none">` +
       `<rect x="-36" y="-12" width="72" height="24" rx="12" fill="${col}" stroke="#fff" stroke-width="2"/>` +
-      `<text x="0" y="4" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">${esc(tag)}</text></g>`
-    );
+      `<text x="0" y="4" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">${esc(tag)}</text></g>`;
   }
 
   // Devices
   for (const d of topo.devices) {
     const st = devs[d.id]?.cfg || {};
     const isFault = (d.id === 'fw' && !st.allow443) || (d.id === 'proxy' && st.tlsValid === false) ||
-      ((d.id === 'api1' || d.id === 'api2' || d.id === 'db') && st.healthy === false) ||
+      ((d.id === 'api1' || d.id === 'api2' || d.id === 'db' || d.id === 'vpc_api' || d.id === 'rds' || d.id === 'dmz_srv') && st.healthy === false) ||
       (d.id === 'nat' && st.arpRespond === false) || (d.id === 'pc' && Number(st.initialTtl) <= 1) ||
-      (d.id === 'dns' && !st.records?.['shop.example.test']);
+      (d.id === 'dns' && !st.records?.['shop.example.test']) ||
+      (d.id === 'nacl' && (!st.allowInbound443 || !st.allowEphemeralOutbound)) ||
+      (d.id === 'alb' && (!st.sgAllow443 || !st.tlsValid)) ||
+      (d.id === 'vpc_api' && st.sgAllowAlb8080 === false) ||
+      (d.id === 'acc_sw' && st.trunkAllowVlan10 === false) ||
+      (d.id === 'core_l3' && st.interVlanEnabled === false) ||
+      (d.id === 'dmz_fw' && st.allow443 === false);
     const isActive = hop && (hop.fromDevice === d.id || hop.toDevice === d.id);
     const isSelected = sim.selectedDeviceId === d.id;
     const badgeBg = LAYER_BADGE_BG[d.layer] || '#334155';
@@ -127,7 +142,7 @@ function renderTopologySvg() {
       '</g>'
     );
   }
-  out.push('</svg>');
+  out.push(...linkLabels, pktOverlay, '</svg>');
   $('sim-topology-svg').innerHTML = out.join('');
 }
 
@@ -305,8 +320,25 @@ function renderDeviceDrawer() {
   } else if (dev.id === 'api1' || dev.id === 'api2') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="${dev.id}.healthy"> 서버 정상 (LB 헬스체크 통과)</label></div>` +
       `<div class="dev-ctrl"><label for="cfg-api-cors">CORS Access-Control-Allow-Origin (비우면 차단)</label><input id="cfg-api-cors" type="text" value="${esc(dev.cfg.corsAllowOrigin || '')}" placeholder="*" data-dev-cfg="${dev.id}.corsAllowOrigin"></div>`;
-  } else if (dev.id === 'db') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="db.healthy"> PostgreSQL 서비스 정상 (:5432)</label></div>`;
+  } else if (dev.id === 'db' || dev.id === 'rds') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="${dev.id}.healthy"> PostgreSQL/RDS 서비스 정상 (:5432)</label></div>`;
+  } else if (dev.id === 'nacl') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowInbound443 ? 'checked' : ''} data-dev-cfg="nacl.allowInbound443"> NACL 인바운드 TCP 443 허용</label></div>` +
+      `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowEphemeralOutbound ? 'checked' : ''} data-dev-cfg="nacl.allowEphemeralOutbound"> NACL 아웃바운드 임시포트(1024-65535) 허용 (Stateless 필수)</label></div>`;
+  } else if (dev.id === 'alb') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllow443 ? 'checked' : ''} data-dev-cfg="alb.sgAllow443"> ALB Security Group(Stateful) 인바운드 443 허용</label></div>` +
+      `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.tlsValid ? 'checked' : ''} data-dev-cfg="alb.tlsValid"> ACM TLS 인증서 유효</label></div>`;
+  } else if (dev.id === 'vpc_api') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllowAlb8080 ? 'checked' : ''} data-dev-cfg="vpc_api.sgAllowAlb8080"> Private SG: ALB 출처 TCP 8080 허용</label></div>` +
+      `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="vpc_api.healthy"> Private API 타깃 헬스 정상</label></div>`;
+  } else if (dev.id === 'acc_sw') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.trunkAllowVlan10 ? 'checked' : ''} data-dev-cfg="acc_sw.trunkAllowVlan10"> Trunk 포트 802.1Q VLAN 10 허용</label></div>`;
+  } else if (dev.id === 'core_l3') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.interVlanEnabled ? 'checked' : ''} data-dev-cfg="core_l3.interVlanEnabled"> L3 SVI Inter-VLAN 라우팅 (VLAN 10 ↔ 20) 활성화</label></div>`;
+  } else if (dev.id === 'dmz_fw') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow443 ? 'checked' : ''} data-dev-cfg="dmz_fw.allow443"> DMZ 방화벽 VLAN 10→20 TCP 443 허용</label></div>`;
+  } else if (dev.id === 'dmz_srv') {
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="dmz_srv.healthy"> 사내 DMZ API 서버 정상 (:443)</label></div>`;
   }
 
   body.innerHTML =
@@ -360,7 +392,10 @@ function setMobileDockTab(tab) {
   $('sim-layers-pane').classList.toggle('active', tab === 'layers');
   $('sim-hex-pane').classList.toggle('active', tab === 'hex');
   if (tab === 'device') {
-    if (!sim.selectedDeviceId) sim.selectedDeviceId = 'fw';
+    if (!sim.selectedDeviceId || !sim.topology.devices.some(d => d.id === sim.selectedDeviceId)) {
+      const preferred = sim.topology.devices.find(d => d.id === 'fw' || d.id === 'nacl' || d.id === 'acc_sw');
+      sim.selectedDeviceId = preferred ? preferred.id : sim.topology.devices[0]?.id || null;
+    }
     renderDeviceDrawer();
   } else if (innerWidth <= 720) {
     $('sim-device-drawer').hidden = true;
@@ -407,6 +442,13 @@ function applyFaultPreset(faultId, autoRun = true, pushUrl = false) {
   sim.manualOverrides = {};
   $('sim-fault-select').value = faultId;
   const f = getFault(faultId);
+  if (f.topology && f.topology !== sim.topology.id) {
+    sim.topology = getTopology(f.topology);
+    state.simState.topologyId = sim.topology.id;
+    $('sim-topo-select').value = sim.topology.id;
+    sim.selectedDeviceId = null;
+    $('sim-device-drawer').hidden = true;
+  }
   // Reset any cross-origin Origin header injected by a prior fault preset
   $('sim-rest-headers').value = $('sim-rest-headers').value
     .split(/\r?\n/)
@@ -476,7 +518,21 @@ function init() {
   $('sim-fault-select').innerHTML = data.topologies.faultPresets.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('');
   $('sim-req-preset').innerHTML = data.topologies.requestPresets.map(r => `<option value="${esc(r.id)}">${esc(r.label)}</option>`).join('');
 
-  $('sim-topo-select').onchange = e => { sim.topology = getTopology(e.target.value); state.simState.topologyId = sim.topology.id; sim.manualOverrides = {}; syncUrl(true); executeRequest(); };
+  $('sim-topo-select').onchange = e => {
+    sim.topology = getTopology(e.target.value);
+    state.simState.topologyId = sim.topology.id;
+    sim.manualOverrides = {};
+    sim.selectedDeviceId = null;
+    $('sim-device-drawer').hidden = true;
+    const curFault = getFault(sim.faultId);
+    if (curFault.topology && curFault.topology !== sim.topology.id) {
+      sim.faultId = 'normal';
+      state.simState.faultId = 'normal';
+      $('sim-fault-select').value = 'normal';
+    }
+    syncUrl(true);
+    executeRequest();
+  };
   $('sim-fault-select').onchange = e => applyFaultPreset(e.target.value, true, true);
   $('sim-req-preset').onchange = e => applyRequestPreset(e.target.value);
   $('sim-reset').onclick = () => { sim.manualOverrides = {}; applyFaultPreset('normal', true, false); };
@@ -559,11 +615,17 @@ function init() {
 
 function activate(opts = {}) {
   init();
+  const prevTopoId = sim.topology?.id;
   sim.topology = getTopology(state.simState.topologyId);
+  const topoChanged = prevTopoId !== sim.topology.id;
   $('sim-topo-select').value = sim.topology.id;
   setConsoleTab(state.simState.consoleTab || 'browser');
   const targetFault = state.simState.faultId || 'normal';
-  if (opts.autoRun || !sim.trace || sim.faultId !== targetFault) {
+  if (opts.autoRun || !sim.trace || sim.faultId !== targetFault || topoChanged) {
+    if (topoChanged) {
+      sim.selectedDeviceId = null;
+      $('sim-device-drawer').hidden = true;
+    }
     applyFaultPreset(targetFault, true, false);
   } else {
     renderAllSim();

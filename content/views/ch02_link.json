@@ -1,0 +1,497 @@
+[
+  {
+    "id": "L2-01",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "물리·링크 구조",
+    "title": "L1 물리 매체(UTP·광케이블·Wi-Fi)와 NIC 송수신",
+    "summary": "전기 신호(UTP), 빛 펄스(광섬유), 전파(Wi-Fi)라는 L1 물리 매체와 프레임 송수신을 담당하는 네트워크 카드(NIC)의 협력 구조입니다.",
+    "typ": "graph",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Ethernet PHY / NIC / Full-Duplex / UTP vs Fiber",
+    "groups": [
+      {
+        "id": "g-host",
+        "label": "호스트 내부",
+        "nodes": [
+          "os_stack",
+          "nic_card"
+        ],
+        "tone": "blue"
+      },
+      {
+        "id": "g-phy",
+        "label": "L1 물리 매체 (비트 신호 전송)",
+        "nodes": [
+          "utp_cable",
+          "fiber_optic",
+          "wifi_radio"
+        ],
+        "tone": "slate"
+      },
+      {
+        "id": "g-peer",
+        "label": "접속 장비",
+        "nodes": [
+          "l2_switch",
+          "wifi_ap"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "os_stack",
+      "nic_card",
+      "utp_cable",
+      "fiber_optic",
+      "wifi_radio",
+      "l2_switch",
+      "wifi_ap"
+    ],
+    "edges": [
+      [
+        "os_stack",
+        "nic_card",
+        "DMA ring buffer [L2]"
+      ],
+      [
+        "nic_card",
+        "utp_cable",
+        "Electrical signal [L1]"
+      ],
+      [
+        "nic_card",
+        "fiber_optic",
+        "Optical pulse [L1]"
+      ],
+      [
+        "nic_card",
+        "wifi_radio",
+        "802.11 RF wave [L1]"
+      ],
+      [
+        "utp_cable",
+        "l2_switch",
+        "Full-Duplex 1/10GbE"
+      ],
+      [
+        "fiber_optic",
+        "l2_switch",
+        "SFP+ 10/100GbE"
+      ],
+      [
+        "wifi_radio",
+        "wifi_ap",
+        "Shared radio medium"
+      ]
+    ],
+    "chapter": "모든 네트워크 패킷은 결국 구리선의 전압 변화, 광섬유의 빛, 공중의 무선 전파 같은 물리 신호(L1)로 바뀌어 상대 장비의 네트워크 카드(NIC)로 전달됩니다.\n\n#### 동작과 관계\nOS 커널이 만든 이더넷 프레임은 PCIe 버스와 DMA 링 버퍼를 거쳐 NIC로 전달됩니다. NIC의 물리 계층 칩(PHY)은 이를 매체에 맞는 신호로 변조해 내보냅니다. 유선 UTP(Cat6)와 광케이블(SFP+)은 송신과 수신 통로가 분리된 전이중(Full-Duplex)으로 동작해 충돌이 거의 없지만, Wi-Fi(802.11)는 공중 전파를 여러 기기가 공유하므로 반이중(Half-Duplex) 경쟁(CSMA/CA)과 간섭에 따른 지터가 발생합니다.\n\n#### 핵심 구분\nL1 링크가 꺼져 있거나(NO-CARRIER) 케이블 불량으로 CRC 오류가 쌓이면 상위 IP나 HTTP 설정을 아무리 고쳐도 통신되지 않습니다. 장애 시 가장 먼저 `ip link`의 `LOWER_UP` 상태와 오류 카운터를 확인합니다.",
+    "conceptCheck": {
+      "q": "Linux 서버에서 `ip link show eth0` 출력에 `NO-CARRIER`가 표시되어 있습니다. 가장 먼저 점검할 대상은 무엇인가요?",
+      "c": [
+        "HTTP 리버스 프록시의 CORS 헤더 설정",
+        "물리 케이블 연결, 스위치 포트 활성화 여부, SFP 광모듈 같은 L1 링크 상태",
+        "DNS 서버의 A 레코드 TTL 값"
+      ],
+      "a": 1,
+      "why": "NO-CARRIER는 물리 계층(L1) 신호 자체가 감지되지 않는다는 뜻이므로 케이블, 포트, NIC 하드웨어 연결부터 점검해야 합니다."
+    },
+    "related": [
+      "L2-02",
+      "L2-03",
+      "L0-03"
+    ]
+  },
+  {
+    "id": "L2-02",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "패킷 구조",
+    "title": "이더넷 II 프레임 구조와 MAC 주소 체계",
+    "summary": "같은 LAN 구간에서 장비를 식별하는 48비트 MAC 주소와 이더넷 II 프레임의 각 필드(Dst MAC, Src MAC, EtherType, Payload, FCS)를 분해합니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC826 LINUX_NET",
+    "docsKeyword": "IEEE 802.3 / Ethernet II frame / MAC address / MTU 1500",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L2",
+        "title": "이더넷 II 프레임 (헤더 14B + 페이로드 46~1500B + FCS 4B)",
+        "tone": "slate",
+        "fields": [
+          {
+            "id": "dst_mac",
+            "name": "Dst MAC",
+            "size": "6B",
+            "sample": "02:aa:bb:00:01:01",
+            "ko": "같은 LAN에서 이 프레임을 받을 다음 장비의 48비트 주소입니다. ff:ff:ff:ff:ff:ff는 LAN 전체 브로드캐스트입니다."
+          },
+          {
+            "id": "src_mac",
+            "name": "Src MAC",
+            "size": "6B",
+            "sample": "02:aa:bb:00:01:10",
+            "ko": "프레임을 보낸 송신 NIC의 48비트 MAC 주소입니다. 앞 3바이트(OUI)는 제조사, 뒤 3바이트는 고유 식별자입니다."
+          },
+          {
+            "id": "ethertype",
+            "name": "EtherType",
+            "size": "2B",
+            "sample": "0x0800 (IPv4)",
+            "ko": "페이로드 안에 담긴 상위 프로토콜을 식별합니다. 0x0800=IPv4, 0x0806=ARP, 0x86DD=IPv6, 0x8100=802.1Q VLAN입니다."
+          },
+          {
+            "id": "payload",
+            "name": "Payload (L3 패킷)",
+            "size": "46~1500B",
+            "sample": "IPv4 / ARP 데이터",
+            "ko": "기본 최대 크기(MTU)는 1500바이트이며 46바이트보다 짧으면 0 패딩을 채워 최소 프레임 64바이트를 맞춥니다."
+          },
+          {
+            "id": "fcs",
+            "name": "FCS (CRC-32)",
+            "size": "4B",
+            "sample": "0x9a2c4f11",
+            "ko": "전송 중 비트 깨짐을 검출하는 순환 중복 검사 값입니다. NIC가 검증해 불일치하면 조용히 프레임을 버립니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "유선 LAN에서 데이터가 움직이는 최소 단위는 L2 이더넷 II 프레임입니다.\n\n#### 동작과 관계\n이더넷 II 헤더는 목적지 MAC(6B), 출발지 MAC(6B), 상위 프로토콜을 알리는 EtherType(2B)의 14바이트로 구성됩니다. 뒤이어 최대 1500바이트(MTU)의 L3 패킷이 실리고, 맨 끝에 물리 오류를 검출하는 4바이트 FCS(CRC-32)가 붙습니다. 목적지 MAC이 `ff:ff:ff:ff:ff:ff`이면 같은 LAN의 모든 장비가 수신하는 브로드캐스트 프레임이 됩니다.\n\n#### 핵심 구분\nMAC 주소는 L2 링크 안에서 바로 옆 장비로 넘길 때만 쓰이며 라우터를 통과하면 다음 링크용 새 MAC 주소로 완전히 교체됩니다. 반면 IP 주소는 끝까지 유지되는 논리 주소입니다.",
+    "related": [
+      "L2-03",
+      "L2-04",
+      "L2-05"
+    ]
+  },
+  {
+    "id": "L2-03",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "동작 흐름",
+    "title": "L2 스위치의 MAC 주소 학습·포워딩·플러딩",
+    "summary": "L2 스위치가 들어온 프레임의 출발지 MAC을 자동 학습하고, 목적지 MAC을 알면 단독 포워딩, 모르면 플러딩하는 동작 순서입니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Ethernet Switch / MAC address table / Flooding vs Forwarding",
+    "participants": [
+      "PC (Port 1)",
+      "L2 스위치",
+      "게이트웨이 라우터 (Port 24)",
+      "같은 LAN 다른 PC (Port 2)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "프레임 진입 (Src :01:10, Dst :01:01)"
+      ],
+      [
+        1,
+        1,
+        "Src MAC(:01:10 → Port 1) 자동 학습"
+      ],
+      [
+        1,
+        2,
+        "미학습 Dst MAC → 전체 포트 플러딩"
+      ],
+      [
+        1,
+        3,
+        "미학습 Dst MAC → Port 2에도 복사(폐기됨)"
+      ],
+      [
+        2,
+        1,
+        "게이트웨이 응답 진입 (Src :01:01, Dst :01:10)"
+      ],
+      [
+        1,
+        1,
+        "Src MAC(:01:01 → Port 24) 자동 학습"
+      ],
+      [
+        1,
+        0,
+        "학습된 Port 1로만 유니캐스트 포워딩"
+      ]
+    ],
+    "stateRows": [
+      "PC(Port 1)가 게이트웨이 MAC을 목적지로 프레임 송신",
+      "스위치가 출발지 MAC(:01:10)을 Port 1로 MAC 테이블에 기록",
+      "목적지 MAC(:01:01)이 아직 테이블에 없어 수신 포트 외 모든 포트로 플러딩",
+      "Port 2의 다른 PC는 자신의 MAC이 아니므로 프레임을 즉시 폐기",
+      "게이트웨이(Port 24)가 PC(:01:10)를 향해 응답 프레임 송신",
+      "스위치가 게이트웨이 MAC(:01:01)을 Port 24로 학습 완료",
+      "이후 양방향 통신은 오직 Port 1 ↔ Port 24 사이로만 유니캐스트 포워딩"
+    ],
+    "chapter": "L2 스위치는 별도의 수동 IP 설정 없이도 전원을 켜자마자 MAC 주소 테이블을 스스로 학습하며 효율적으로 트래픽을 분리합니다.\n\n#### 동작과 관계\n스위치는 프레임이 들어오면 ① 출발지 MAC과 수신 포트를 MAC 테이블에 기록(Aging Time 보통 300초)하고, ② 목적지 MAC을 조회합니다. 테이블에 있으면 해당 포트로만 보내고(유니캐스트 포워딩), 없으면 들어온 포트를 제외한 모든 포트로 복사(Unknown Unicast Flooding)합니다. 브로드캐스트(`ff:ff:ff:ff:ff:ff`)는 항상 모든 포트로 플러딩됩니다.\n\n#### 핵심 구분\n스위치는 L2 헤더의 MAC 주소나 L3 IP의 TTL을 전혀 수정하지 않습니다. 라이브 시뮬레이터에서 `pc → sw`와 `sw → nat` 두 홉을 비교하면 모든 바이트가 100% 동일한 것을 확인할 수 있습니다.",
+    "conceptCheck": {
+      "q": "L2 스위치가 새 프레임을 수신했을 때 MAC 주소 테이블에 기록(학습)하는 기준은 무엇인가요?",
+      "c": [
+        "프레임의 목적지(Dst) MAC 주소",
+        "프레임의 출발지(Src) MAC 주소와 프레임이 들어온 스위치 포트 번호",
+        "IPv4 헤더의 목적지 IP 주소"
+      ],
+      "a": 1,
+      "why": "스위치는 '어느 포트에서 어느 출발지 MAC이 들어왔는가'를 보고 해당 장비가 그 포트에 연결되어 있음을 학습합니다."
+    },
+    "related": [
+      "L2-02",
+      "L2-04",
+      "L2-07"
+    ]
+  },
+  {
+    "id": "L2-04",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "동작 흐름",
+    "title": "ARP: IP 주소로 같은 망의 MAC 주소 찾기",
+    "summary": "PC가 기본 게이트웨이(192.168.1.1)의 IP는 알지만 MAC을 모를 때 브로드캐스트 ARP Request와 유니캐스트 ARP Reply로 주소를 얻는 과정입니다.",
+    "typ": "sequence",
+    "simPreset": "arp-miss",
+    "refs": "RFC826",
+    "docsKeyword": "RFC 826 ARP / ip neigh / ARP cache / Broadcast",
+    "participants": [
+      "클라이언트 PC (192.168.1.10)",
+      "L2 스위치",
+      "L3 NAT 라우터 (192.168.1.1)"
+    ],
+    "nodes": [],
+    "steps": [
+      [
+        0,
+        1,
+        "ARP Request (Dst ff:ff:ff:ff:ff:ff · Who has 192.168.1.1?)"
+      ],
+      [
+        1,
+        2,
+        "L2 브로드캐스트 플러딩 (같은 LAN 전체 전달)"
+      ],
+      [
+        2,
+        1,
+        "ARP Reply (192.168.1.1 is at 02:aa:bb:00:01:01)"
+      ],
+      [
+        1,
+        0,
+        "유니캐스트 전달 → PC ARP 캐시 저장"
+      ],
+      [
+        0,
+        2,
+        "이후 IP 패킷을 게이트웨이 MAC으로 즉시 송신"
+      ]
+    ],
+    "stateRows": [
+      "PC ARP 캐시 미스 → L2 브로드캐스트로 192.168.1.1의 MAC 질의",
+      "L2 스위치가 브로드캐스트 프레임을 같은 VLAN/LAN 전체 포트로 플러딩",
+      "192.168.1.1을 가진 라우터만 자신의 MAC 주소를 유니캐스트 ARP Reply로 회신",
+      "PC가 192.168.1.1 → 02:aa:bb:00:01:01 매핑을 ARP 캐시에 저장(REACHABLE)",
+      "확보한 MAC을 이더넷 Dst MAC에 채워 정상적인 IP 통신 시작"
+    ],
+    "chapter": "IP 주소는 논리적 목적지이지만, 실제 이더넷 프레임을 케이블로 내보내려면 반드시 바로 다음 홉 장비의 48비트 MAC 주소가 필요합니다.\n\n#### 동작과 관계\nPC가 원격 서버(203.0.113.10)로 패킷을 보낼 때 라우팅 테이블을 보고 '같은 서브넷 밖이므로 기본 게이트웨이(192.168.1.1)로 보내야 한다'고 판단합니다. 게이트웨이 MAC이 ARP 캐시에 없으면 EtherType `0x0806` 브로드캐스트 ARP Request를 날리고, 게이트웨이가 자신의 MAC을 유니캐스트 ARP Reply로 응답하면 캐시에 저장합니다.\n\n#### 핵심 구분\nARP는 원격 서버(203.0.113.10)에 직접 보내는 것이 아니라 항상 **같은 LAN 안의 다음 홉(같은 망 호스트 또는 기본 게이트웨이)**에 대해서만 수행합니다. 게이트웨이가 ARP에 응답하지 않으면 L3 통신 자체가 시작되지 못합니다.",
+    "related": [
+      "L2-02",
+      "L2-03",
+      "L3-05"
+    ]
+  },
+  {
+    "id": "L2-05",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "패킷 구조",
+    "title": "브로드캐스트 도메인과 VLAN(802.1Q 태그) 분리",
+    "summary": "하나의 물리 스위치 안에서 사무실 망(VLAN 10)과 서버 망(VLAN 20)을 논리적으로 격리하는 4바이트 802.1Q VLAN 태그 구조를 확인합니다.",
+    "typ": "packet",
+    "simPreset": "vlan-dmz",
+    "refs": "LINUX_NET",
+    "docsKeyword": "IEEE 802.1Q VLAN tag / TPID 0x8100 / Broadcast Domain",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L2",
+        "title": "802.1Q 태그가 삽입된 Trunk 이더넷 프레임 (헤더 14B → 18B)",
+        "tone": "blue",
+        "fields": [
+          {
+            "id": "v_dst",
+            "name": "Dst MAC",
+            "size": "6B",
+            "sample": "02:30:00:00:00:01",
+            "ko": "L3 코어 스위치(SVI 게이트웨이)의 MAC 주소입니다."
+          },
+          {
+            "id": "v_src",
+            "name": "Src MAC",
+            "size": "6B",
+            "sample": "02:30:10:00:00:15",
+            "ko": "VLAN 10에 속한 사무실 PC의 MAC 주소입니다."
+          },
+          {
+            "id": "v_tpid",
+            "name": "802.1Q TPID",
+            "size": "2B",
+            "sample": "0x8100",
+            "ko": "뒤이어 802.1Q VLAN 태그가 붙어 있음을 알리는 고정 식별자(0x8100)입니다."
+          },
+          {
+            "id": "v_tci",
+            "name": "PCP · DEI · VID",
+            "size": "2B",
+            "sample": "VID=10 (0x000a)",
+            "ko": "하위 12비트(1~4094)로 어느 VLAN 소속인지 표시합니다. VLAN 10은 0x000a, VLAN 20은 0x0014입니다."
+          },
+          {
+            "id": "v_type",
+            "name": "원래 EtherType",
+            "size": "2B",
+            "sample": "0x0800 (IPv4)",
+            "ko": "4바이트 태그가 삽입되면서 원래 EtherType은 오프셋 12에서 16으로 4바이트 밀려납니다."
+          }
+        ]
+      }
+    ],
+    "chapter": "물리 스위치 하나에 사무실 PC와 핵심 DB 서버를 같이 꽂아 두면 ARP 브로드캐스트와 L2 스니핑 범위가 그대로 공유됩니다. VLAN(Virtual LAN)은 물리 케이블을 따로 깔지 않고도 L2 브로드캐스트 도메인을 논리적으로 쪼갭니다.\n\n#### 동작과 관계\nPC가 연결된 Access 포트에서는 일반 14바이트 프레임(Untagged)이 오가지만, 스위치와 스위치(또는 L3 코어)를 잇는 Trunk 링크를 지날 때는 출발지 MAC과 EtherType 사이에 4바이트 802.1Q 태그(`81 00 00 0a`)가 삽입됩니다. 수신 측 Access 포트로 나갈 때 스위치가 다시 태그를 벗겨 주므로 PC는 VLAN 존재를 의식하지 않습니다.\n\n#### 핵심 구분\n서로 다른 VLAN(예: VLAN 10과 VLAN 20)은 같은 물리 스위치에 꽂혀 있어도 L2 수준에서는 완전히 단절되어 있으며, 반드시 L3 라우터(또는 L3 코어 스위치의 SVI)를 거쳐야 통신할 수 있습니다.",
+    "related": [
+      "L2-06",
+      "L2-02",
+      "SEC-01"
+    ]
+  },
+  {
+    "id": "L2-06",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "물리·논리 배치",
+    "title": "Access·Trunk 포트와 Inter-VLAN 라우팅 배치",
+    "summary": "사무실 VLAN 10(10.30.10.0/24)에서 Trunk 802.1Q 링크와 L3 코어 스위치(SVI), DMZ 방화벽을 거쳐 서버 VLAN 20(10.30.20.0/24)에 도달하는 사내 망 배치입니다.",
+    "typ": "topology",
+    "simPreset": "vlan-dmz",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Access port vs Trunk port / Inter-VLAN routing / SVI",
+    "nodes": [],
+    "layout": [
+      [
+        "사무실 VLAN 10 (10.30.10.0/24)",
+        [
+          "사무실 PC (10.30.10.15 · Untagged)",
+          "Access 포트 (VLAN 10 고정 할당)"
+        ],
+        "client"
+      ],
+      [
+        "L2 액세스 스위치 → Trunk 링크",
+        [
+          "802.1Q Tag 삽입 (TPID 0x8100 · VID 10)",
+          "Trunk 허용 목록 (Allowed VLAN 10, 20)"
+        ],
+        "transit"
+      ],
+      [
+        "L3 코어 스위치 (SVI 라우팅)",
+        [
+          "SVI VLAN 10 (10.30.10.1)",
+          "SVI VLAN 20 (10.30.20.1 · TTL -1 · VID 10→20)"
+        ],
+        "edge"
+      ],
+      [
+        "DMZ · 서버 VLAN 20 (10.30.20.0/24)",
+        [
+          "DMZ 방화벽 (VLAN 10→20 TCP 443 ACL)",
+          "사내 DMZ API 서버 (10.30.20.10 · Untagged)"
+        ],
+        "internal"
+      ]
+    ],
+    "extra": "Trunk 포트에서 특정 VLAN 허용(Allowed VLAN)이 누락되거나 양단 Native VLAN이 불일치하면 해당 VLAN 트래픽만 조용히 폐기됩니다. 시뮬레이터 장애 9에서 직접 체험할 수 있습니다.",
+    "chapter": "사내 네트워크에서는 부서별 PC와 서버 망을 별도 VLAN으로 분리한 뒤 중앙 L3 코어 스위치와 방화벽에서 통제된 경로로만 연결합니다.\n\n#### 동작과 관계\n단말이 꽂히는 포트는 하나의 VLAN만 허용하고 태그를 떼어 전달하는 Access 포트로 설정하고, 장비 간 다수 VLAN을 한 케이블로 묶어 보내는 업링크는 802.1Q 태그를 유지하는 Trunk 포트로 구성합니다. L3 코어 스위치는 각 VLAN의 가상 게이트웨이 인터페이스(SVI) 사이를 라우팅하며 태그를 VLAN 10에서 VLAN 20으로 바꿉니다.\n\n#### 핵심 구분\n스위치 간 케이블이 멀쩡한데 특정 VLAN만 통신이 안 된다면 1순위로 양쪽 Trunk 포트의 Allowed VLAN 설정 누락을 점검해야 합니다.",
+    "conceptCheck": {
+      "q": "VLAN 10과 VLAN 20을 하나의 물리 케이블로 L2 스위치에서 L3 코어 스위치로 동시에 올려보내려면 해당 업링크 포트를 어떤 모드로 설정해야 하나요?",
+      "c": [
+        "Access 포트 (Untagged 전용)",
+        "Trunk 포트 (802.1Q 태깅으로 다수 VLAN 허용)",
+        "Loopback 인터페이스"
+      ],
+      "a": 1,
+      "why": "하나의 물리 링크에 여러 VLAN 프레임을 섞어 보내려면 4바이트 802.1Q VLAN 태그로 소속을 표시하는 Trunk 포트로 설정해야 합니다."
+    },
+    "related": [
+      "L2-05",
+      "SEC-01",
+      "L3-04"
+    ]
+  },
+  {
+    "id": "L2-07",
+    "part": "2. L1·L2 · 물리 링크, 이더넷, 스위치, VLAN",
+    "scope": "이중화·루프 방지",
+    "title": "L2 루프(Broadcast Storm)와 STP·링크 애그리게이션(LACP)",
+    "summary": "이더넷 헤더에는 TTL이 없어 스위치 간 이중화 케이블이 루프를 만들면 망이 마비되는 원인과, 이를 해결하는 STP 및 LACP 이중화 방식입니다.",
+    "typ": "graph",
+    "refs": "LINUX_NET",
+    "docsKeyword": "Spanning Tree Protocol (STP) / Broadcast Storm / LACP 802.3ad",
+    "groups": [
+      {
+        "id": "g-prob",
+        "label": "이중화 시 L2 위험",
+        "nodes": [
+          "l2_loop",
+          "bcast_storm"
+        ],
+        "tone": "amber"
+      },
+      {
+        "id": "g-sol",
+        "label": "L2 루프 방지 및 대역폭 확장",
+        "nodes": [
+          "stp_proto",
+          "lacp_bond"
+        ],
+        "tone": "green"
+      }
+    ],
+    "nodes": [
+      "l2_loop",
+      "bcast_storm",
+      "stp_proto",
+      "lacp_bond"
+    ],
+    "edges": [
+      [
+        "l2_loop",
+        "bcast_storm",
+        "TTL 없음 → 무한 브로드캐스트 증폭"
+      ],
+      [
+        "stp_proto",
+        "l2_loop",
+        "여분 경로 1개를 논리적 Blocking"
+      ],
+      [
+        "lacp_bond",
+        "l2_loop",
+        "여러 물리 링크를 논리 1링크로 묶음"
+      ]
+    ],
+    "chapter": "스위치 장애에 대비해 케이블을 삼각형으로 이중 연결하면 L2에서는 오히려 네트워크 전체가 몇 초 만에 마비될 수 있습니다.\n\n#### 동작과 관계\nL3 IP 헤더에는 TTL이 있어 루프가 생겨도 64홉 뒤 폐기되지만, L2 이더넷 프레임에는 TTL 필드가 없습니다. 스위치 간 물리 루프가 생기면 ARP 브로드캐스트 하나가 끝없이 복사되어 대역폭과 CPU를 100% 점유(Broadcast Storm)하고 MAC 테이블이 계속 흔들립니다. STP(Spanning Tree Protocol)는 루프 경로 중 한 포트를 논리적으로 차단(Blocking)해 두었다가 주 경로 장애 시 자동 개방하며, LACP(802.3ad)는 두 장비 사이의 여러 케이블을 논리적 단일 링크(Bond)로 묶어 루프 없이 대역폭과 이중화를 동시에 얻습니다.\n\n#### 핵심 구분\nSTP는 서로 다른 스위치 간 삼각형 루프를 차단하고(대기 링크는 평시 유휴), LACP는 두 장비 간 병렬 케이블을 하나로 묶어 평시에도 모든 케이블 대역폭을 함께 사용합니다.",
+    "conceptCheck": {
+      "q": "L3 라우터 루프와 달리 L2 스위치 루프가 Broadcast Storm으로 훨씬 치명적인 결정적 이유는 무엇인가요?",
+      "c": [
+        "L2 이더넷 프레임 헤더에는 홉 수를 제한하는 TTL 필드가 없기 때문입니다.",
+        "L2 스위치는 전기가 끊기면 브로드캐스트를 보내기 때문입니다.",
+        "MAC 주소가 IPv4보다 짧기 때문입니다."
+      ],
+      "a": 0,
+      "why": "이더넷 헤더에는 TTL이 없어 물리 루프에 들어간 브로드캐스트 프레임이 소멸되지 않고 무한 증폭되며 MAC 테이블까지 오염시킵니다."
+    },
+    "related": [
+      "L2-03",
+      "L2-06",
+      "L3-01"
+    ]
+  }
+]

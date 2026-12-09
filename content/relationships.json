@@ -1,42 +1,1947 @@
 {
   "records": {
     "L0-01": [
-      {"source": "browser", "target": "l2_switch", "label": "Ethernet frame [L2]", "labelKo": "이더넷 프레임 송신", "kind": "데이터 경로", "kindCode": "D", "explanation": "클라이언트 PC가 게이트웨이 MAC(02:aa:bb:00:01:01)을 목적지로 적은 L2 이더넷 프레임을 LAN 케이블로 L2 스위치에 전달합니다."},
-      {"source": "l2_switch", "target": "nat_router", "label": "Forward to GW MAC [L2]", "labelKo": "MAC 기반 게이트웨이 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L2 스위치가 MAC 주소 테이블에서 게이트웨이 포트(Port 24)를 찾아 프레임 헤더를 바꾸지 않고 그대로 L3 NAT 라우터로 전달합니다."},
-      {"source": "nat_router", "target": "isp_router", "label": "SNAT 198.51.100.25 [L3]", "labelKo": "SNAT 변환 후 WAN 전송", "kind": "데이터 경로", "kindCode": "D", "explanation": "L3 NAT 라우터가 사설 IP(192.168.1.10)를 공인 IP(198.51.100.25)로 변환하고 TTL을 1 줄여 ISP 인터넷 라우터로 보냅니다."},
-      {"source": "isp_router", "target": "recursive_dns", "label": "DNS query UDP :53 [L7]", "labelKo": "DNS 이름 해석 질의", "kind": "관측·조회", "kindCode": "O", "explanation": "HTTPS 연결에 앞서 shop.example.test의 IP 주소(203.0.113.10)를 얻기 위해 재귀 DNS 서버의 UDP 53 포트로 질의를 보냅니다."},
-      {"source": "isp_router", "target": "edge_fw", "label": "HTTPS TCP :443 [L4/L6]", "labelKo": "공인 VIP :443 HTTPS 진입", "kind": "데이터 경로", "kindCode": "D", "explanation": "DNS로 알아낸 공인 IP 203.0.113.10의 TCP 443 포트로 TCP 핸드셰이크, TLS 암호화 협상, HTTPS 요청 패킷이 도달합니다."},
-      {"source": "edge_fw", "target": "l7_proxy", "label": "ACL allow + DNAT [L4]", "labelKo": "방화벽 허용 및 DMZ DNAT", "kind": "보안·변환", "kindCode": "S", "explanation": "경계 방화벽이 TCP 443 허용 규칙을 통과시킨 뒤 목적지 IP를 공인 VIP에서 DMZ L7 프록시(10.10.10.10)로 DNAT 변환해 넘깁니다."},
-      {"source": "l7_proxy", "target": "api_server", "label": "TLS term -> HTTP :8080 [L7]", "labelKo": "TLS 종료 후 API 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 외부 TLS를 종료해 HTTP 경로를 확인하고 X-Forwarded-For 헤더를 붙여 정상 백엔드 API 서버(:8080)로 전달합니다."},
-      {"source": "api_server", "target": "pg_db", "label": "SQL query TCP :5432 [L7]", "labelKo": "내부망 DB SQL 조회", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 외부에서 차단된 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)에 SQL 쿼리를 보내 상품·주문 데이터를 읽고 씁니다."}
+      {
+        "source": "browser",
+        "target": "l2_switch",
+        "label": "Ethernet frame [L2]",
+        "labelKo": "이더넷 프레임 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "클라이언트 PC가 게이트웨이 MAC(02:aa:bb:00:01:01)을 목적지로 적은 L2 이더넷 프레임을 LAN 케이블로 L2 스위치에 전달합니다."
+      },
+      {
+        "source": "l2_switch",
+        "target": "nat_router",
+        "label": "Forward to GW MAC [L2]",
+        "labelKo": "MAC 기반 게이트웨이 전달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L2 스위치가 MAC 주소 테이블에서 게이트웨이 포트(Port 24)를 찾아 프레임 헤더를 바꾸지 않고 그대로 L3 NAT 라우터로 전달합니다."
+      },
+      {
+        "source": "nat_router",
+        "target": "isp_router",
+        "label": "SNAT 198.51.100.25 [L3]",
+        "labelKo": "SNAT 변환 후 WAN 전송",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L3 NAT 라우터가 사설 IP(192.168.1.10)를 공인 IP(198.51.100.25)로 변환하고 TTL을 1 줄여 ISP 인터넷 라우터로 보냅니다."
+      },
+      {
+        "source": "isp_router",
+        "target": "recursive_dns",
+        "label": "DNS query UDP :53 [L7]",
+        "labelKo": "DNS 이름 해석 질의",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "HTTPS 연결에 앞서 shop.example.test의 IP 주소(203.0.113.10)를 얻기 위해 재귀 DNS 서버의 UDP 53 포트로 질의를 보냅니다."
+      },
+      {
+        "source": "isp_router",
+        "target": "edge_fw",
+        "label": "HTTPS TCP :443 [L4/L6]",
+        "labelKo": "공인 VIP :443 HTTPS 진입",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "DNS로 알아낸 공인 IP 203.0.113.10의 TCP 443 포트로 TCP 핸드셰이크, TLS 암호화 협상, HTTPS 요청 패킷이 도달합니다."
+      },
+      {
+        "source": "edge_fw",
+        "target": "l7_proxy",
+        "label": "ACL allow + DNAT [L4]",
+        "labelKo": "방화벽 허용 및 DMZ DNAT",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "경계 방화벽이 TCP 443 허용 규칙을 통과시킨 뒤 목적지 IP를 공인 VIP에서 DMZ L7 프록시(10.10.10.10)로 DNAT 변환해 넘깁니다."
+      },
+      {
+        "source": "l7_proxy",
+        "target": "api_server",
+        "label": "TLS term -> HTTP :8080 [L7]",
+        "labelKo": "TLS 종료 후 API 전달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L7 프록시가 외부 TLS를 종료해 HTTP 경로를 확인하고 X-Forwarded-For 헤더를 붙여 정상 백엔드 API 서버(:8080)로 전달합니다."
+      },
+      {
+        "source": "api_server",
+        "target": "pg_db",
+        "label": "SQL query TCP :5432 [L7]",
+        "labelKo": "내부망 DB SQL 조회",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "API 서버가 외부에서 차단된 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)에 SQL 쿼리를 보내 상품·주문 데이터를 읽고 씁니다."
+      }
     ],
     "L0-02": [
-      {"source": "0", "target": "1", "label": "ARP Request/Reply: GW MAC 조회", "labelKo": "게이트웨이 ARP 조회", "kind": "제어·준비", "kindCode": "C", "explanation": "PC가 기본 게이트웨이(192.168.1.1)의 MAC 주소를 모르면 L2 브로드캐스트로 ARP Request를 보내고 게이트웨이의 MAC을 응답받아 캐시합니다."},
-      {"source": "0", "target": "2", "label": "DNS Query: shop.example.test → 203.0.113.10", "labelKo": "DNS 도메인 이름 해석", "kind": "관측·조회", "kindCode": "O", "explanation": "PC가 재귀 DNS(198.51.100.53:53)에 shop.example.test의 A 레코드를 질의해 공인 IP 203.0.113.10을 확보합니다."},
-      {"source": "0", "target": "3", "label": "TCP SYN → SYN-ACK → ACK (3-Way)", "labelKo": "TCP 3-Way Handshake", "kind": "제어·준비", "kindCode": "C", "explanation": "클라이언트와 L7 프록시가 SYN, SYN-ACK, ACK 3번의 패킷을 주고받아 초기 시퀀스 번호를 맞추고 TCP 연결을 확립합니다."},
-      {"source": "0", "target": "3", "label": "TLS 1.3 Handshake (SNI · 인증서 검증)", "labelKo": "TLS 1.3 암호 채널 수립", "kind": "보안·변환", "kindCode": "S", "explanation": "ClientHello의 SNI로 접속 도메인을 알리고, 서버 인증서 유효성을 검증한 뒤 대칭 세션 키를 합의해 암호 통신 준비를 마칩니다."},
-      {"source": "0", "target": "3", "label": "HTTPS GET /api/products (암호화 전송)", "labelKo": "암호화 HTTPS 요청 전송", "kind": "데이터 경로", "kindCode": "D", "explanation": "브라우저가 GET /api/products HTTP/1.1 요청을 TLS Application Data 레코드로 암호화해 L7 프록시로 전송합니다."},
-      {"source": "3", "target": "4", "label": "TLS 종료 후 HTTP GET + X-Forwarded-For", "labelKo": "프록시 → API 내부 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 TLS를 복호화해 HTTP 경로를 해석하고, 원본 클라이언트 IP를 X-Forwarded-For 헤더에 추가해 내부 API 서버로 넘깁니다."},
-      {"source": "4", "target": "5", "label": "SQL SELECT products (:5432)", "labelKo": "API → DB SQL 질의", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 상품 목록을 조회하기 위해 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)로 SQL 요청을 보냅니다."},
-      {"source": "5", "target": "4", "label": "SQL 결과 행 반환", "labelKo": "DB 조회 결과 반환", "kind": "데이터 경로", "kindCode": "D", "explanation": "PostgreSQL이 조회한 상품 데이터 행을 API 서버의 TCP 연결로 반환합니다."},
-      {"source": "4", "target": "3", "label": "HTTP 200 OK (JSON 응답)", "labelKo": "API → 프록시 200 OK", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 JSON 본문과 Content-Type, CORS 헤더를 포함한 HTTP 200 OK 응답을 L7 프록시로 돌려보냅니다."},
-      {"source": "3", "target": "0", "label": "TLS 재암호화 후 브라우저로 200 OK 전달", "labelKo": "프록시 → 클라이언트 HTTPS 응답", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 HTTP 200 OK 응답을 클라이언트와의 TLS 세션 키로 암호화해 전송하고, 브라우저가 복호화해 화면에 표시합니다."}
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ARP Request/Reply: GW MAC 조회",
+        "labelKo": "게이트웨이 ARP 조회",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "PC가 기본 게이트웨이(192.168.1.1)의 MAC 주소를 모르면 L2 브로드캐스트로 ARP Request를 보내고 게이트웨이의 MAC을 응답받아 캐시합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "DNS Query: shop.example.test → 203.0.113.10",
+        "labelKo": "DNS 도메인 이름 해석",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "PC가 재귀 DNS(198.51.100.53:53)에 shop.example.test의 A 레코드를 질의해 공인 IP 203.0.113.10을 확보합니다."
+      },
+      {
+        "source": "0",
+        "target": "3",
+        "label": "TCP SYN → SYN-ACK → ACK (3-Way)",
+        "labelKo": "TCP 3-Way Handshake",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "클라이언트와 L7 프록시가 SYN, SYN-ACK, ACK 3번의 패킷을 주고받아 초기 시퀀스 번호를 맞추고 TCP 연결을 확립합니다."
+      },
+      {
+        "source": "0",
+        "target": "3",
+        "label": "TLS 1.3 Handshake (SNI · 인증서 검증)",
+        "labelKo": "TLS 1.3 암호 채널 수립",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "ClientHello의 SNI로 접속 도메인을 알리고, 서버 인증서 유효성을 검증한 뒤 대칭 세션 키를 합의해 암호 통신 준비를 마칩니다."
+      },
+      {
+        "source": "0",
+        "target": "3",
+        "label": "HTTPS GET /api/products (암호화 전송)",
+        "labelKo": "암호화 HTTPS 요청 전송",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "브라우저가 GET /api/products HTTP/1.1 요청을 TLS Application Data 레코드로 암호화해 L7 프록시로 전송합니다."
+      },
+      {
+        "source": "3",
+        "target": "4",
+        "label": "TLS 종료 후 HTTP GET + X-Forwarded-For",
+        "labelKo": "프록시 → API 내부 전달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L7 프록시가 TLS를 복호화해 HTTP 경로를 해석하고, 원본 클라이언트 IP를 X-Forwarded-For 헤더에 추가해 내부 API 서버로 넘깁니다."
+      },
+      {
+        "source": "4",
+        "target": "5",
+        "label": "SQL SELECT products (:5432)",
+        "labelKo": "API → DB SQL 질의",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "API 서버가 상품 목록을 조회하기 위해 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)로 SQL 요청을 보냅니다."
+      },
+      {
+        "source": "5",
+        "target": "4",
+        "label": "SQL 결과 행 반환",
+        "labelKo": "DB 조회 결과 반환",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "PostgreSQL이 조회한 상품 데이터 행을 API 서버의 TCP 연결로 반환합니다."
+      },
+      {
+        "source": "4",
+        "target": "3",
+        "label": "HTTP 200 OK (JSON 응답)",
+        "labelKo": "API → 프록시 200 OK",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "API 서버가 JSON 본문과 Content-Type, CORS 헤더를 포함한 HTTP 200 OK 응답을 L7 프록시로 돌려보냅니다."
+      },
+      {
+        "source": "3",
+        "target": "0",
+        "label": "TLS 재암호화 후 브라우저로 200 OK 전달",
+        "labelKo": "프록시 → 클라이언트 HTTPS 응답",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L7 프록시가 HTTP 200 OK 응답을 클라이언트와의 TLS 세션 키로 암호화해 전송하고, 브라우저가 복호화해 화면에 표시합니다."
+      }
     ],
     "L0-03": [
-      {"source": "layer_app", "target": "proto_app", "label": "HTTP·DNS·TLS · L7 프록시", "labelKo": "응용 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "응용 계층은 HTTP·DNS·TLS 프로토콜과 L7 리버스 프록시·CDN·브라우저로 구체화되며 curl·dig·openssl로 진단합니다."},
-      {"source": "layer_app", "target": "layer_trans", "label": "소켓으로 페이로드 전달", "labelKo": "응용 → 전송 소켓 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "응용 프로그램이 생성한 바이트 스트림이나 데이터그램을 OS 소켓 인터페이스를 통해 L4 전송 계층으로 넘깁니다."},
-      {"source": "layer_trans", "target": "proto_trans", "label": "TCP·UDP·포트 · L4 방화벽/LB", "labelKo": "전송 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "전송 계층은 TCP·UDP와 포트 번호, L4 방화벽·로드밸런서로 구현되며 ss·nc 도구로 포트와 소켓 상태를 확인합니다."},
-      {"source": "layer_trans", "target": "layer_net", "label": "세그먼트 캡슐화", "labelKo": "전송 → 네트워크 캡슐화", "kind": "데이터 경로", "kindCode": "D", "explanation": "포트와 시퀀스 정보가 붙은 TCP 세그먼트(또는 UDP 데이터그램)를 L3 네트워크 계층으로 내려 IP 헤더를 붙입니다."},
-      {"source": "layer_net", "target": "proto_net", "label": "IPv4/IPv6·ICMP · L3 라우터", "labelKo": "네트워크 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "네트워크 계층은 IPv4/IPv6 주소 체계, ICMP 오류·진단, L3 라우터와 NAT로 구현되며 ip route·ping·traceroute로 점검합니다."},
-      {"source": "layer_net", "target": "layer_link", "label": "패킷 캡슐화", "labelKo": "네트워크 → 링크 캡슐화", "kind": "데이터 경로", "kindCode": "D", "explanation": "IP 헤더가 붙은 L3 패킷을 L2 링크 계층으로 내려 다음 홉 MAC 주소가 적힌 이더넷 프레임으로 감쌉니다."},
-      {"source": "layer_link", "target": "proto_link", "label": "Ethernet·MAC·ARP · L2 스위치", "labelKo": "링크 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "링크 계층은 이더넷 프레임, MAC 주소, ARP, VLAN과 L2 스위치로 동작하며 ip link·ip neigh·ethtool로 확인합니다."}
+      {
+        "source": "layer_app",
+        "target": "proto_app",
+        "label": "HTTP·DNS·TLS · L7 프록시",
+        "labelKo": "응용 계층 대표 구현",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "응용 계층은 HTTP·DNS·TLS 프로토콜과 L7 리버스 프록시·CDN·브라우저로 구체화되며 curl·dig·openssl로 진단합니다."
+      },
+      {
+        "source": "layer_app",
+        "target": "layer_trans",
+        "label": "소켓으로 페이로드 전달",
+        "labelKo": "응용 → 전송 소켓 전달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "응용 프로그램이 생성한 바이트 스트림이나 데이터그램을 OS 소켓 인터페이스를 통해 L4 전송 계층으로 넘깁니다."
+      },
+      {
+        "source": "layer_trans",
+        "target": "proto_trans",
+        "label": "TCP·UDP·포트 · L4 방화벽/LB",
+        "labelKo": "전송 계층 대표 구현",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "전송 계층은 TCP·UDP와 포트 번호, L4 방화벽·로드밸런서로 구현되며 ss·nc 도구로 포트와 소켓 상태를 확인합니다."
+      },
+      {
+        "source": "layer_trans",
+        "target": "layer_net",
+        "label": "세그먼트 캡슐화",
+        "labelKo": "전송 → 네트워크 캡슐화",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "포트와 시퀀스 정보가 붙은 TCP 세그먼트(또는 UDP 데이터그램)를 L3 네트워크 계층으로 내려 IP 헤더를 붙입니다."
+      },
+      {
+        "source": "layer_net",
+        "target": "proto_net",
+        "label": "IPv4/IPv6·ICMP · L3 라우터",
+        "labelKo": "네트워크 계층 대표 구현",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "네트워크 계층은 IPv4/IPv6 주소 체계, ICMP 오류·진단, L3 라우터와 NAT로 구현되며 ip route·ping·traceroute로 점검합니다."
+      },
+      {
+        "source": "layer_net",
+        "target": "layer_link",
+        "label": "패킷 캡슐화",
+        "labelKo": "네트워크 → 링크 캡슐화",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "IP 헤더가 붙은 L3 패킷을 L2 링크 계층으로 내려 다음 홉 MAC 주소가 적힌 이더넷 프레임으로 감쌉니다."
+      },
+      {
+        "source": "layer_link",
+        "target": "proto_link",
+        "label": "Ethernet·MAC·ARP · L2 스위치",
+        "labelKo": "링크 계층 대표 구현",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "링크 계층은 이더넷 프레임, MAC 주소, ARP, VLAN과 L2 스위치로 동작하며 ip link·ip neigh·ethtool로 확인합니다."
+      }
     ],
     "L0-05": [
-      {"source": "metric_bw", "target": "impact_web", "label": "대용량 파일 전송량 결정", "labelKo": "대역폭 → 대용량 전송 속도", "kind": "논리·구성", "kindCode": "L", "explanation": "이미지·영상·JS 번들처럼 전송 크기가 큰 응답은 회선 대역폭이 넓을수록 빠르게 내려받습니다."},
-      {"source": "metric_rtt", "target": "impact_web", "label": "핸드셰이크·API 체감 속도 지배", "labelKo": "RTT → API 첫 응답 지연", "kind": "논리·구성", "kindCode": "L", "explanation": "소용량 REST API와 웹 첫 화면은 대역폭보다 왕복 지연(RTT)과 DNS·TCP·TLS 왕복 횟수가 응답 시간을 좌우합니다."},
-      {"source": "metric_jitter", "target": "impact_stream", "label": "음성·화상 끊김 유발", "labelKo": "지터 → 실시간 품질 저하", "kind": "논리·구성", "kindCode": "L", "explanation": "지연 편차(지터)가 커지면 실시간 음성·영상 재생 버퍼가 고갈되거나 넘쳐 끊김과 왜곡이 발생합니다."},
-      {"source": "metric_loss", "target": "impact_web", "label": "TCP 재전송·혼잡 윈도우 급감", "labelKo": "손실 → TCP 속도 급락", "kind": "논리·구성", "kindCode": "L", "explanation": "패킷 손실이 일어나면 TCP가 손실 패킷을 재전송하고 혼잡 윈도우를 크게 줄여 웹·API 체감 속도가 급격히 느려집니다."},
-      {"source": "metric_loss", "target": "impact_stream", "label": "프레임 드롭·버퍼링", "labelKo": "손실 → 미디어 프레임 유실", "kind": "논리·구성", "kindCode": "L", "explanation": "UDP 기반 실시간 스트리밍에서 패킷이 유실되면 재전송 없이 화면 깨짐이나 음성 누락이 즉시 나타납니다."}
+      {
+        "source": "metric_bw",
+        "target": "impact_web",
+        "label": "대용량 파일 전송량 결정",
+        "labelKo": "대역폭 → 대용량 전송 속도",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "이미지·영상·JS 번들처럼 전송 크기가 큰 응답은 회선 대역폭이 넓을수록 빠르게 내려받습니다."
+      },
+      {
+        "source": "metric_rtt",
+        "target": "impact_web",
+        "label": "핸드셰이크·API 체감 속도 지배",
+        "labelKo": "RTT → API 첫 응답 지연",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "소용량 REST API와 웹 첫 화면은 대역폭보다 왕복 지연(RTT)과 DNS·TCP·TLS 왕복 횟수가 응답 시간을 좌우합니다."
+      },
+      {
+        "source": "metric_jitter",
+        "target": "impact_stream",
+        "label": "음성·화상 끊김 유발",
+        "labelKo": "지터 → 실시간 품질 저하",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "지연 편차(지터)가 커지면 실시간 음성·영상 재생 버퍼가 고갈되거나 넘쳐 끊김과 왜곡이 발생합니다."
+      },
+      {
+        "source": "metric_loss",
+        "target": "impact_web",
+        "label": "TCP 재전송·혼잡 윈도우 급감",
+        "labelKo": "손실 → TCP 속도 급락",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "패킷 손실이 일어나면 TCP가 손실 패킷을 재전송하고 혼잡 윈도우를 크게 줄여 웹·API 체감 속도가 급격히 느려집니다."
+      },
+      {
+        "source": "metric_loss",
+        "target": "impact_stream",
+        "label": "프레임 드롭·버퍼링",
+        "labelKo": "손실 → 미디어 프레임 유실",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "UDP 기반 실시간 스트리밍에서 패킷이 유실되면 재전송 없이 화면 깨짐이나 음성 누락이 즉시 나타납니다."
+      }
+    ],
+    "L2-01": [
+      {
+        "source": "os_stack",
+        "target": "nic_card",
+        "label": "DMA ring buffer [L2]",
+        "labelKo": "커널 → NIC 프레임 전달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "OS 커널이 조립한 이더넷 프레임을 메모리 DMA 링 버퍼를 통해 네트워크 카드(NIC) 하드웨어로 넘겨 송신을 요청합니다."
+      },
+      {
+        "source": "nic_card",
+        "target": "utp_cable",
+        "label": "Electrical signal [L1]",
+        "labelKo": "구리선 전기 신호 변조",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "NIC의 PHY 칩이 디지털 비트열을 Cat6 꼬임쌍선 위에서 흐르는 차동 전압 신호로 변환해 유선 포트로 송출합니다."
+      },
+      {
+        "source": "nic_card",
+        "target": "fiber_optic",
+        "label": "Optical pulse [L1]",
+        "labelKo": "광트랜시버 빛 펄스 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "SFP+ 광모듈이 비트열을 레이저·LED 빛 펄스로 변환해 전자기 간섭 없이 고속 장거리 광섬유로 전송합니다."
+      },
+      {
+        "source": "nic_card",
+        "target": "wifi_radio",
+        "label": "802.11 RF wave [L1]",
+        "labelKo": "무선 802.11 전파 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "무선 랜카드가 채널이 비어 있는지 확인(CSMA/CA)한 뒤 2.4/5/6GHz 전파로 802.11 프레임을 송신합니다."
+      },
+      {
+        "source": "utp_cable",
+        "target": "l2_switch",
+        "label": "Full-Duplex 1/10GbE",
+        "labelKo": "스위치 유선 전이중 연결",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "송수신 쌍이 분리된 전이중 이더넷 링크로 충돌 없이 안정적인 1~10Gbps 프레임을 L2 스위치 포트로 전달합니다."
+      },
+      {
+        "source": "fiber_optic",
+        "target": "l2_switch",
+        "label": "SFP+ 10/100GbE",
+        "labelKo": "스위치 광 업링크 연결",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "데이터센터 스위치와 서버·코어 장비 사이를 10~100Gbps 광섬유 링크로 연결해 대용량 백본 트래픽을 실어 나릅니다."
+      },
+      {
+        "source": "wifi_radio",
+        "target": "wifi_ap",
+        "label": "Shared radio medium",
+        "labelKo": "공유 무선 채널 → AP 수신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "여러 무선 기기가 공유하는 전파를 거쳐 Wi-Fi AP가 프레임을 수신하고 유선 이더넷 망으로 브리지 전달합니다."
+      }
+    ],
+    "L2-03": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "프레임 진입 (Src :01:10, Dst :01:01)",
+        "labelKo": "PC 프레임 스위치 진입",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "Port 1에 연결된 PC가 출발지 MAC :01:10, 목적지 MAC :01:01을 담은 이더넷 프레임을 L2 스위치로 보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "1",
+        "label": "Src MAC(:01:10 → Port 1) 자동 학습",
+        "labelKo": "출발지 MAC 주소 학습",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "L2 스위치가 프레임의 출발지 MAC(:01:10)과 수신 포트(Port 1)를 MAC 주소 테이블에 자동으로 기록합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "미학습 Dst MAC → 전체 포트 플러딩",
+        "labelKo": "미학습 목적지 플러딩 (Port 24)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "목적지 MAC(:01:01)이 아직 테이블에 없으므로 스위치가 들어온 Port 1을 제외한 모든 포트로 프레임을 복사해 내보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "3",
+        "label": "미학습 Dst MAC → Port 2에도 복사(폐기됨)",
+        "labelKo": "타 포트 플러딩 후 자동 폐기",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "Port 2의 다른 PC에도 플러딩 프레임이 닿지만 목적지 MAC이 자신과 다르므로 NIC 수준에서 즉시 폐기됩니다."
+      },
+      {
+        "source": "2",
+        "target": "1",
+        "label": "게이트웨이 응답 진입 (Src :01:01, Dst :01:10)",
+        "labelKo": "게이트웨이 응답 진입",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "Port 24의 게이트웨이 라우터가 출발지 :01:01, 목적지 :01:10으로 응답 이더넷 프레임을 보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "1",
+        "label": "Src MAC(:01:01 → Port 24) 자동 학습",
+        "labelKo": "게이트웨이 MAC 자동 학습",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "스위치가 게이트웨이의 출발지 MAC(:01:01)을 Port 24로 학습해 양측의 포트 매핑을 완성합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "학습된 Port 1로만 유니캐스트 포워딩",
+        "labelKo": "유니캐스트 단독 포워딩",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "목적지 MAC(:01:10)이 Port 1임을 이미 알고 있으므로 다른 포트로 복사하지 않고 Port 1로만 정확히 전달합니다."
+      }
+    ],
+    "L2-04": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ARP Request (Dst ff:ff:ff:ff:ff:ff · Who has 192.168.1.1?)",
+        "labelKo": "ARP Request 브로드캐스트 송신",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "PC가 게이트웨이 192.168.1.1의 MAC 주소를 알기 위해 목적지 MAC을 브로드캐스트(ff:ff:ff:ff:ff:ff)로 채운 ARP 요청을 보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "L2 브로드캐스트 플러딩 (같은 LAN 전체 전달)",
+        "labelKo": "L2 스위치 전체 포트 플러딩",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "L2 스위치가 브로드캐스트 ARP 프레임을 같은 VLAN/서브넷의 모든 장비(게이트웨이 포함)로 복사 전달합니다."
+      },
+      {
+        "source": "2",
+        "target": "1",
+        "label": "ARP Reply (192.168.1.1 is at 02:aa:bb:00:01:01)",
+        "labelKo": "게이트웨이 ARP Reply 유니캐스트",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "질의된 IP(192.168.1.1)를 가진 L3 NAT 라우터만 자신의 MAC 주소(02:aa:bb:00:01:01)를 PC MAC으로 직접 회신합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "유니캐스트 전달 → PC ARP 캐시 저장",
+        "labelKo": "ARP 캐시 매핑 저장 완료",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "스위치가 PC 포트로만 ARP Reply를 전달하고, PC는 192.168.1.1 ↔ 02:aa:bb:00:01:01 항목을 ARP 캐시에 기록합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "이후 IP 패킷을 게이트웨이 MAC으로 즉시 송신",
+        "labelKo": "확보한 MAC으로 IP 통신 시작",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "이제 이더넷 헤더의 Dst MAC을 채울 수 있으므로 캐시가 만료될 때까지 ARP 없이 곧바로 IP 패킷을 전송합니다."
+      }
+    ],
+    "L2-07": [
+      {
+        "source": "l2_loop",
+        "target": "bcast_storm",
+        "label": "TTL 없음 → 무한 브로드캐스트 증폭",
+        "labelKo": "TTL 부재 → 브로드캐스트 폭풍",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "이더넷 프레임에는 홉 제한(TTL)이 없으므로 스위치 간 루프가 생기면 브로드캐스트가 끝없이 복제되어 네트워크 전체를 마비시킵니다."
+      },
+      {
+        "source": "stp_proto",
+        "target": "l2_loop",
+        "label": "여분 경로 1개를 논리적 Blocking",
+        "labelKo": "STP 여분 링크 논리 차단",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "STP/RSTP가 스위치 간 BPDU를 교환해 루프를 형성하는 여분 포트 하나를 자동 차단해 두어 평시 루프를 원천 방지합니다."
+      },
+      {
+        "source": "lacp_bond",
+        "target": "l2_loop",
+        "label": "여러 물리 링크를 논리 1링크로 묶음",
+        "labelKo": "LACP 다중 선로 단일 논리화",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "LACP가 두 장비 사이의 병렬 케이블 여러 가닥을 논리적 단일 링크 1개로 묶어 루프 없이 대역폭과 이중화를 함께 확보합니다."
+      }
+    ],
+    "L3-02": [
+      {
+        "source": "ip_private_192",
+        "target": "ip_public",
+        "label": "홈 NAT 라우터로 SNAT 변환",
+        "labelKo": "홈 LAN 사설 → 공인 SNAT",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "가정·사무실 사설 IP(192.168.x.x)는 인터넷에서 라우팅되지 않으므로 홈 공유기가 WAN 공인 IP로 변환해 통신합니다."
+      },
+      {
+        "source": "ip_private_10",
+        "target": "ip_public",
+        "label": "VPC IGW / NAT GW 경계 변환",
+        "labelKo": "데이터센터·VPC 사설 → 공인 변환",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "클라우드 VPC나 데이터센터의 10.x.x.x 내부 서버는 경계 IGW·NAT Gateway·방화벽을 통해 공인 IP로 변환되어 외부와 통신합니다."
+      },
+      {
+        "source": "ip_private_172",
+        "target": "ip_public",
+        "label": "컨테이너/사내망 출구 NAT",
+        "labelKo": "컨테이너·사내망 출구 NAT",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "Docker 기본 브리지 등 172.16~31 대역 컨테이너 트래픽은 호스트의 iptables MASQUERADE(SNAT)를 거쳐 외부로 나갑니다."
+      },
+      {
+        "source": "ip_loopback",
+        "target": "ip_private_192",
+        "label": "외부 NIC로 절대 나가지 않음",
+        "labelKo": "루프백 내부 격리 경계",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "127.0.0.1로 전송되는 패킷은 호스트 커널 내부 lo 인터페이스만 순환하며 외부 NIC나 사설 LAN으로 나가지 않습니다."
+      },
+      {
+        "source": "ip_linklocal",
+        "target": "ip_private_10",
+        "label": "DHCP 실패 또는 클라우드 메타데이터(169.254.169.254)",
+        "labelKo": "링크로컬·클라우드 IMDS 활용",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "169.254.0.0/16은 라우터를 넘지 못하는 링크 전용 대역으로 DHCP 장애 징후이거나 클라우드 VM 내부 메타데이터 엔드포인트로 쓰입니다."
+      }
+    ],
+    "L3-03": [
+      {
+        "source": "cidr_prefix",
+        "target": "net_addr",
+        "label": "상위 N비트 고정 → 네트워크 ID",
+        "labelKo": "접두사 N비트로 네트워크 주소 확정",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "IPv4 주소의 상위 N비트를 서브넷 마스크와 비트 AND 연산하면 서브넷을 대표하는 네트워크 주소(호스트 비트 전부 0)가 산출됩니다."
+      },
+      {
+        "source": "cidr_hostbits",
+        "target": "usable_hosts",
+        "label": "2^(32-N) - 2개 호스트 할당",
+        "labelKo": "호스트 비트로 유효 할당량 계산",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "남은 32-N개의 호스트 비트로 전체 주소 2^(32-N)개를 만들고, 네트워크·브로드캐스트 2개를 빼서 실제 호스트에 할당합니다."
+      },
+      {
+        "source": "cidr_hostbits",
+        "target": "bcast_addr",
+        "label": "하위 비트가 모두 1 → 브로드캐스트",
+        "labelKo": "호스트 비트 전부 1 → 브로드캐스트",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "서브넷 내 호스트 비트를 모두 1로 채운 가장 마지막 주소가 해당 서브넷 전체를 향하는 브로드캐스트 주소가 됩니다."
+      }
+    ],
+    "L3-04": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "IPv4 Dst IP(203.0.113.10) 추출",
+        "labelKo": "목적지 IPv4 주소 추출",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "라우터가 수신한 이더넷 프레임을 벗겨 IPv4 헤더에서 최종 목적지 주소 203.0.113.10을 읽어 들입니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "모든 엔트리와 비트 마스크 AND 대조",
+        "labelKo": "라우팅 테이블 CIDR 대조",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "라우팅 테이블(FIB)에 등록된 모든 CIDR 접두사와 목적지 IP를 비트 마스크로 비교해 일치하는 후보 경로를 모두 추립니다."
+      },
+      {
+        "source": "2",
+        "target": "1",
+        "label": "후보 일치: 0.0.0.0/0 (0bit) & 203.0.113.0/24 (24bit)",
+        "labelKo": "다중 일치 후보 반환",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "기본 경로 0.0.0.0/0과 구체 대역 203.0.113.0/24 두 엔트리가 모두 203.0.113.10을 포함하므로 함께 후보로 올라옵니다."
+      },
+      {
+        "source": "1",
+        "target": "1",
+        "label": "최장 접두사 일치(LPM) 선택: /24 승리",
+        "labelKo": "최장 접두사 일치(LPM) 결정",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "순서와 무관하게 일치 비트 길이가 가장 긴 /24 경로가 /0 기본 경로보다 우선 선택되어 다음 홉이 확정됩니다."
+      },
+      {
+        "source": "1",
+        "target": "3",
+        "label": "TTL -1, 체크섬 재계산 후 eth1로 포워딩",
+        "labelKo": "TTL 감소 및 출력 인터페이스 전송",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "IPv4 TTL을 1 감소시키고 체크섬을 다시 계산한 뒤, 다음 홉 MAC으로 새 L2 프레임을 만들어 eth1로 송출합니다."
+      }
+    ],
+    "L3-05": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "L2 :01:10→:01:01 | L3 192.168.1.10→203.0.113.10 (TTL 64)",
+        "labelKo": "PC 송출 (첫 홉 MAC + 최종 IP)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "PC가 L2 목적지 MAC에는 게이트웨이 라우터(:01:01)를, L3 목적지 IP에는 최종 웹 서버(203.0.113.10)를 적어 송출합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "스위치 통과: L2 MAC·L3 IP·TTL 변경 없음",
+        "labelKo": "L2 스위치 투명 포워딩",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "L2 스위치는 프레임 안의 MAC 주소와 IP 헤더, TTL을 단 1비트도 바꾸지 않고 게이트웨이 포트로 그대로 넘깁니다."
+      },
+      {
+        "source": "2",
+        "target": "3",
+        "label": "L2 :02:25→:02:01(교체!) | L3 198.51.100.25(SNAT)→203.0.113.10 (TTL 63)",
+        "labelKo": "NAT 라우터: MAC 교체·SNAT·TTL 63",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "L3 NAT 라우터가 WAN 링크용 새 MAC 쌍으로 L2 헤더를 교체하고, 출발지 IP를 공인 IP로 SNAT 변환하며 TTL을 63으로 줄입니다."
+      },
+      {
+        "source": "3",
+        "target": "4",
+        "label": "L2 :03:01→:03:10(교체!) | L3 198.51.100.25→203.0.113.10 (TTL 62)",
+        "labelKo": "인터넷 라우터: MAC 교체·IP 유지·TTL 62",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "인터넷 라우터는 L3 출발·목적지 IP는 그대로 유지한 채 다음 링크용 L2 MAC만 새로 교체하고 TTL을 62로 줄여 방화벽으로 넘깁니다."
+      }
+    ],
+    "L3-06": [
+      {
+        "source": "0",
+        "target": "2",
+        "label": "출발 192.168.1.10:51432 → 203.0.113.10:443",
+        "labelKo": "PC #1 사설 주소로 요청 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "홈 LAN의 PC #1이 사설 IP 192.168.1.10과 임시 포트 51432로 인터넷 웹 서버 203.0.113.10:443에 연결을 시도합니다."
+      },
+      {
+        "source": "2",
+        "target": "3",
+        "label": "SNAT/NAPT: 198.51.100.25:42000 → :443 (테이블 기록)",
+        "labelKo": "NAPT 변환 (:42000) 및 테이블 기록",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "NAT 라우터가 출발지를 WAN 공인 IP와 외부 포트 42000으로 바꾸고, 역변환할 수 있도록 세션 테이블에 매핑을 저장합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "PC #2 출발 192.168.1.11:51432 → :443 (같은 포트!)",
+        "labelKo": "PC #2 동일 로컬 포트(:51432) 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "같은 LAN의 PC #2가 우연히 PC #1과 동일한 로컬 임시 포트 51432를 사용해 같은 웹 서버로 요청을 보냅니다."
+      },
+      {
+        "source": "2",
+        "target": "3",
+        "label": "NAPT 충돌 회피: 198.51.100.25:42001 → :443",
+        "labelKo": "NAPT 고유 포트(:42001) 충돌 회피",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "외부 포트 42000이 이미 사용 중이므로 NAT 라우터가 PC #2에는 42001을 배정해 두 단말의 세션을 충돌 없이 분리합니다."
+      },
+      {
+        "source": "3",
+        "target": "2",
+        "label": "응답 203.0.113.10:443 → 198.51.100.25:42000",
+        "labelKo": "웹 서버 → 공인 IP:42000 응답",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "웹 서버는 사설 IP를 모르므로 NAT 라우터의 공인 IP 198.51.100.25와 포트 42000을 향해 응답 패킷을 회신합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "NAT 테이블 조회 → 192.168.1.10:51432 역변환 전달",
+        "labelKo": "NAT 역변환 → PC #1 정확 배달",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "NAT 라우터가 포트 42000의 원본이 PC #1(192.168.1.10:51432)임을 테이블에서 찾아 목적지를 복원한 뒤 LAN으로 전달합니다."
+      }
+    ],
+    "L3-07": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "traceroute 프로브 #1 (TTL=1)",
+        "labelKo": "1홉 탐색 프로브 (TTL=1)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "traceroute가 경로의 첫 번째 라우터를 알아내기 위해 IPv4 TTL을 1로 설정한 프로브 패킷을 발사합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "TTL 1→0 폐기 · ICMP Type 11 (Time Exceeded)",
+        "labelKo": "1홉 라우터 ICMP Time Exceeded",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "첫 라우터(192.168.1.1)가 TTL을 1 줄이자 0이 되어 패킷을 폐기하고, 자신의 IP를 출발지로 담은 ICMP Type 11 오류를 반환합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "traceroute 프로브 #2 (TTL=2)",
+        "labelKo": "2홉 탐색 프로브 (TTL=2)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "첫 라우터를 확인한 traceroute가 이번에는 TTL을 2로 늘려 두 번째 경유 라우터를 탐색합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "TTL 2→1→0 폐기 · ICMP Type 11 (Time Exceeded)",
+        "labelKo": "2홉 라우터 ICMP Time Exceeded",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "인터넷 라우터(198.51.100.1)에서 TTL이 0에 도달해 패킷이 폐기되며 ICMP Type 11로 두 번째 홉의 IP와 지연 시간이 기록됩니다."
+      },
+      {
+        "source": "0",
+        "target": "3",
+        "label": "ping (ICMP Type 8 Echo Request · TTL=64)",
+        "labelKo": "ping Echo Request 송신",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "충분한 TTL(64)로 목적지 203.0.113.10에 도달성 확인용 ICMP Type 8 Echo Request 패킷을 보냅니다."
+      },
+      {
+        "source": "3",
+        "target": "0",
+        "label": "ICMP Type 0 (Echo Reply · 왕복 RTT 측정)",
+        "labelKo": "ping Echo Reply 왕복 완료",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "목적지가 ICMP Type 0 Echo Reply를 돌려보내며 L3 왕복 경로 정상 여부와 밀리초 단위 RTT가 측정됩니다."
+      }
+    ],
+    "L3-08": [
+      {
+        "source": "v4_stack",
+        "target": "v4_arp_nat",
+        "label": "브로드캐스트 ARP + NAT 필수",
+        "labelKo": "IPv4: ARP·NAT 보조 구조",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "IPv4는 주소 부족과 브로드캐스트 기반 링크 설계 때문에 LAN의 ARP와 경계 NAT 장비에 의존해 동작합니다."
+      },
+      {
+        "source": "v6_stack",
+        "target": "v6_ndp_slaac",
+        "label": "멀티캐스트 NDP + SLAAC 자동 설정",
+        "labelKo": "IPv6: NDP·SLAAC 현대화",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "IPv6는 ICMPv6 멀티캐스트 기반 NDP로 브로드캐스트를 없애고 라우터 광고만으로 주소를 자동 구성하는 SLAAC를 지원합니다."
+      },
+      {
+        "source": "v4_stack",
+        "target": "dual_stack",
+        "label": "DNS A 레코드 병행",
+        "labelKo": "듀얼스택 IPv4(A) 경로",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "IPv6 미지원 환경과 호환성을 유지하기 위해 서버와 DNS에 IPv4 주소(A 레코드)를 함께 제공합니다."
+      },
+      {
+        "source": "v6_stack",
+        "target": "dual_stack",
+        "label": "DNS AAAA 레코드 (Happy Eyeballs 우선)",
+        "labelKo": "듀얼스택 IPv6(AAAA) 우선 시도",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "클라이언트는 Happy Eyeballs 알고리즘으로 AAAA(IPv6) 연결을 우선 시도하고 지연 시 즉시 IPv4로 전환해 무중단 공존을 이룹니다."
+      }
+    ],
+    "L4-01": [
+      {
+        "source": "cli_tab1",
+        "target": "five_tuple",
+        "label": "임시 포트 :51432",
+        "labelKo": "탭 #1 고유 임시 포트(:51432)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "브라우저 첫 번째 탭이 OS 커널로부터 비어 있는 임시 포트 51432를 할당받아 독립된 5-Tuple 소켓을 구성합니다."
+      },
+      {
+        "source": "cli_tab2",
+        "target": "five_tuple",
+        "label": "임시 포트 :51433",
+        "labelKo": "탭 #2 고유 임시 포트(:51433)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "같은 PC의 두 번째 탭이 서로 다른 임시 포트 51433을 할당받아 첫 번째 탭과 응답이 섞이지 않도록 분리됩니다."
+      },
+      {
+        "source": "five_tuple",
+        "target": "port_443",
+        "label": "TCP :443으로 다중 동시 연결",
+        "labelKo": "단일 :443 포트 다중 소켓 수락",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "5-Tuple의 출발지 IP 또는 임시 포트가 다르면 서버의 단일 443 LISTEN 포트가 수만 개의 동시 연결을 독립 처리합니다."
+      },
+      {
+        "source": "port_443",
+        "target": "port_5432",
+        "label": "내부 API→DB 별도 5-Tuple",
+        "labelKo": "내부 앱→DB 독립 5-Tuple 연결",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "외부 443 연결과 별개로 내부 API 서버가 PostgreSQL 5432 포트를 향해 자신만의 내부 5-Tuple TCP 연결을 열어 데이터를 조회합니다."
+      }
+    ],
+    "L4-04": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "SYN (Seq=1000) · 상태 SYN_SENT",
+        "labelKo": "1단계: TCP SYN 전송",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "클라이언트가 무작위 초기 시퀀스 번호(ISN=1000)와 MSS 옵션을 담아 서버 포트로 연결 개시 SYN을 보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "SYN, ACK (Seq=5000, Ack=1001) · 상태 SYN_RCVD",
+        "labelKo": "2단계: TCP SYN-ACK 회신",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "서버가 클라이언트 ISN을 확인(Ack=1001)하고 자신의 초기 시퀀스 번호(Seq=5000)를 함께 SYN-ACK로 돌려보냅니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ACK (Seq=1001, Ack=5001) · 양측 ESTABLISHED",
+        "labelKo": "3단계: TCP ACK → 연결 확립",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "클라이언트가 서버 ISN을 확인하는 ACK를 보내면 양측 소켓 상태가 ESTABLISHED로 전환되어 통신 준비가 끝납니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "데이터 교환 (HTTP 요청·응답)",
+        "labelKo": "신뢰 바이트 스트림 데이터 교환",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "확립된 양방향 TCP 연결 위에서 TLS 핸드셰이크와 HTTP 요청·응답 바이트가 순서대로 안전하게 오갑니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "FIN, ACK (종료 요청) · FIN_WAIT_1",
+        "labelKo": "종료 1단계: 클라이언트 FIN",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "통신을 마친 클라이언트(Active Close)가 더 이상 보낼 데이터가 없음을 알리는 FIN 플래그를 전송합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "ACK (수신 확인) · 서버 CLOSE_WAIT",
+        "labelKo": "종료 2단계: 서버 ACK (CLOSE_WAIT)",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "서버 커널이 FIN 수신을 ACK로 확인하고 CLOSE_WAIT 상태로 들어갑니다. 앱이 close()를 안 부르면 여기에 소켓이 누적됩니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "FIN, ACK (서버도 종료) · LAST_ACK",
+        "labelKo": "종료 3단계: 서버 FIN 송신",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "서버 애플리케이션이 남은 응답을 모두 보내고 소켓을 닫으면 커널이 클라이언트에게 FIN 세그먼트를 전송합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ACK · 클라이언트 TIME_WAIT (2MSL 대기 후 CLOSED)",
+        "labelKo": "종료 4단계: ACK 및 TIME_WAIT",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "클라이언트가 마지막 ACK를 보낸 뒤 지연 패킷 혼선을 막기 위해 2MSL 동안 TIME_WAIT 상태를 유지하고 완전히 종료합니다."
+      }
+    ],
+    "L4-05": [
+      {
+        "source": "0",
+        "target": "2",
+        "label": "Seq 1~1000 전송 (윈도우 내 연속 발송)",
+        "labelKo": "슬라이딩 윈도우 연속 전송 #1",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "송신자가 첫 세그먼트의 ACK를 기다리지 않고 수신 윈도우 여유 크기만큼 여러 세그먼트를 연속으로 송출합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "Seq 1001~2000 전송 중 유실(Drop!)",
+        "labelKo": "중간 링크 세그먼트 유실 발생",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "두 번째 세그먼트(1001~2000)가 혼잡 라우터 버퍼 초과나 물리 오류로 목적지에 도달하지 못하고 유실됩니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "Seq 2001~3000 정상 도착 (순서 어긋남)",
+        "labelKo": "후속 세그먼트 선도착 (버퍼 보관)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "세 번째 세그먼트(2001~3000)는 정상 도착했지만 앞선 1001~2000이 비어 있어 수신 버퍼에 임시 보관합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "중복 ACK (Ack=1001, SACK=2001..3000)",
+        "labelKo": "중복 ACK + SACK 누락 구간 통보",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "수신자가 기대 번호 Ack=1001을 반복 회신하면서 SACK 옵션으로 2001~3000은 이미 받았음을 송신자에게 알립니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "Fast Retransmit: 유실된 Seq 1001~2000만 즉시 재전송",
+        "labelKo": "빠른 재전송 (누락 구간만 복구)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "송신자가 타임아웃을 기다리지 않고 중복 ACK 3회와 SACK 정보를 바탕으로 누락된 1001~2000 세그먼트만 즉시 재전송합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "누적 ACK (Ack=3001) · 수신 버퍼 조립 완료",
+        "labelKo": "순서 복원 완료 → 누적 ACK 3001",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "빠진 구간이 채워져 1~3000 바이트가 연속 조립되자 수신자가 Ack=3001로 완료를 알리고 애플리케이션에 데이터를 넘깁니다."
+      }
+    ],
+    "L4-06": [
+      {
+        "source": "cc_slowstart",
+        "target": "cc_avoid",
+        "label": "ssthresh 도달 시 완만 증가",
+        "labelKo": "임계치 도달 → 선형 탐색 전환",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "초기 지수 가속(Slow Start)으로 혼잡 임계치에 도달하면 회선 포화 충격을 피하기 위해 선형 증가 구간으로 전환합니다."
+      },
+      {
+        "source": "cc_avoid",
+        "target": "cc_recovery",
+        "label": "패킷 손실 감지 시 감속",
+        "labelKo": "혼잡/손실 감지 → 윈도우 축소",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "중복 ACK나 타임아웃으로 패킷 유실이 감지되면 네트워크 혼잡으로 판단해 혼잡 윈도우(cwnd)를 줄여 전송률을 낮춥니다."
+      },
+      {
+        "source": "cc_recovery",
+        "target": "cc_avoid",
+        "label": "손실 복구 후 재가속",
+        "labelKo": "손실 복구 후 안정 구간 복귀",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "누락된 세그먼트의 재전송과 확인 응답이 끝나면 줄어든 윈도우에서 다시 완만하게 대역폭을 회복해 나갑니다."
+      },
+      {
+        "source": "cc_cubic",
+        "target": "cc_recovery",
+        "label": "손실 기반 (Linux 기본)",
+        "labelKo": "CUBIC: 손실 기반 3차 곡선 회복",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "Linux 기본 알고리즘인 CUBIC은 패킷 손실을 혼잡 신호로 삼아 직전 최대 속도를 향해 3차 함수 곡선으로 복귀합니다."
+      },
+      {
+        "source": "cc_bbr",
+        "target": "cc_avoid",
+        "label": "실측 대역폭·최소 RTT 기반 (손실에 강함)",
+        "labelKo": "BBR: 병목 대역폭·RTT 모델링",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "BBR은 패킷 손실이 날 때까지 버퍼를 채우지 않고 실측 병목 대역폭과 최소 RTT를 추정해 낮은 지연과 높은 처리량을 유지합니다."
+      }
+    ],
+    "L4-07": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "시나리오 A(DROP): TCP SYN → 방화벽 도달",
+        "labelKo": "시나리오 A: TCP SYN 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "클라이언트가 TCP 443 포트로 연결을 열기 위해 SYN 패킷을 보냈고 경계 방화벽에 도착합니다."
+      },
+      {
+        "source": "1",
+        "target": "1",
+        "label": "DROP 정책: 응답 없이 조용히 폐기",
+        "labelKo": "방화벽 DROP (무응답 폐기)",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "방화벽이 보안상 포트 존재 여부를 숨기기 위해 아무 응답 패킷도 보내지 않고 SYN을 조용히 버립니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "클라이언트 SYN 재전송 반복 → 수 초 뒤 timed out",
+        "labelKo": "SYN 재전송 후 Connection timed out",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "클라이언트는 패킷이 유실된 것으로 여겨 SYN을 여러 차례 재전송하다가 결국 Connection timed out 오류로 실패합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "시나리오 B(미수신/REJECT): TCP SYN 도달",
+        "labelKo": "시나리오 B: SYN 대상 호스트 도달",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "경로와 방화벽은 통과해 대상 호스트(또는 REJECT 방화벽)까지 TCP SYN 패킷이 정상적으로 도착합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "즉시 TCP RST, ACK 회신 → 1초 내 Connection refused",
+        "labelKo": "즉시 TCP RST → Connection refused",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "해당 포트에 LISTEN 프로세스가 없거나 REJECT 규칙에 걸려 상대가 즉시 TCP RST를 돌려보내므로 즉시 연결 거부 오류가 뜹니다."
+      }
+    ],
+    "L7-01": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "재귀 질의: shop.example.test A? (UDP :53)",
+        "labelKo": "PC → 재귀 DNS 질의 (RD=1)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "클라이언트 PC가 도메인에 대응하는 IPv4(A) 주소를 얻기 위해 재귀 DNS 서버(198.51.100.53:53)에 최종 답을 요청합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "반복 질의 #1: .test TLD 서버 주소 요청",
+        "labelKo": "재귀 DNS → Root 서버 반복 질의",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "재귀 DNS 캐시에 항목이 없어 전 세계 DNS 트리의 꼭대기인 Root 네임서버에 .test 도메인의 담당 서버를 묻습니다."
+      },
+      {
+        "source": "2",
+        "target": "1",
+        "label": "위임 응답: .test TLD NS 주소 반환",
+        "labelKo": "Root → .test TLD 서버 위임",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "Root 네임서버가 직접 IP를 답하지 않고 .test 최상위 도메인을 담당하는 TLD 네임서버 주소를 안내합니다."
+      },
+      {
+        "source": "1",
+        "target": "3",
+        "label": "반복 질의 #2: example.test 권한 서버 주소 요청",
+        "labelKo": "재귀 DNS → TLD 서버 반복 질의",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "재귀 DNS가 안내받은 .test TLD 서버에 example.test 도메인의 공식 권한 네임서버가 누구인지 질의합니다."
+      },
+      {
+        "source": "3",
+        "target": "1",
+        "label": "위임 응답: example.test 권한 NS 반환",
+        "labelKo": "TLD → 권한 네임서버 NS 위임",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "TLD 서버가 example.test 도메인 영역의 NS 레코드를 반환해 권한 네임서버로 안내합니다."
+      },
+      {
+        "source": "1",
+        "target": "4",
+        "label": "반복 질의 #3: shop.example.test A 레코드 요청",
+        "labelKo": "재귀 DNS → 권한 서버 최종 질의",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "재귀 DNS가 example.test의 실제 레코드를 관리하는 권한 네임서버에 shop.example.test의 A 레코드를 조회합니다."
+      },
+      {
+        "source": "4",
+        "target": "1",
+        "label": "최종 응답: 203.0.113.10 (TTL 300초)",
+        "labelKo": "권한 서버: 203.0.113.10 + TTL 반환",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "권한 네임서버가 공식 IP 주소 203.0.113.10과 캐시 유효 시간(TTL 300초)을 재귀 DNS에 응답합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "캐시 저장 후 PC에 203.0.113.10 반환",
+        "labelKo": "캐시 저장 후 PC에 최종 IP 반환",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "재귀 DNS가 300초간 결과를 캐시해 후속 질의를 즉시 응답할 수 있게 하고, PC에 최종 IP를 돌려줍니다."
+      }
+    ],
+    "L7-02": [
+      {
+        "source": "dns_cname",
+        "target": "dns_a",
+        "label": "별칭 → 정식 도메인 A 재조회",
+        "labelKo": "CNAME 별칭 → 정식 A 레코드 추적",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "CNAME 레코드가 가리키는 정식 호스트명의 A 레코드를 리졸버가 한 번 더 조회해 최종 IPv4 주소를 확보합니다."
+      },
+      {
+        "source": "dns_cname",
+        "target": "dns_aaaa",
+        "label": "별칭 → IPv6 AAAA 재조회",
+        "labelKo": "CNAME 별칭 → IPv6 AAAA 추적",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "IPv6 클라이언트는 CNAME이 가리키는 정식 호스트명의 AAAA 레코드를 이어서 조회해 128비트 주소를 얻습니다."
+      },
+      {
+        "source": "dns_ns",
+        "target": "dns_a",
+        "label": "도메인 영역의 권한 네임서버 지정",
+        "labelKo": "NS 위임 → 권한 영역 A 레코드 관리",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "NS 레코드로 지정된 권한 네임서버가 해당 도메인의 A, AAAA, CNAME 등 모든 실제 레코드를 보관하고 응답합니다."
+      },
+      {
+        "source": "dns_mx",
+        "target": "dns_a",
+        "label": "메일 서버 호스트명 지정",
+        "labelKo": "MX 메일 서버 → 호스트 A 레코드 조회",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "SMTP 메일 발신 서버가 MX 레코드에서 우선순위가 가장 높은 메일 서버 이름을 얻고 그 이름의 A 레코드로 접속합니다."
+      },
+      {
+        "source": "dns_txt",
+        "target": "dns_mx",
+        "label": "SPF·DKIM·도메인 소유권 검증",
+        "labelKo": "TXT 정책으로 메일 신뢰성·소유권 증명",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "TXT 레코드에 SPF·DKIM·DMARC 정책을 기록해 위조 발신 메일을 막고 TLS 인증서 발급 소유권을 증명합니다."
+      }
+    ],
+    "L7-03": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ClientHello (TLS 1.3, SNI=shop.example.test, KeyShare 공개값)",
+        "labelKo": "1단계: ClientHello (SNI · KeyShare)",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "클라이언트가 접속하려는 도메인 이름(SNI)과 ECDHE 임시 키 공유값을 담아 TLS 1.3 핸드셰이크를 시작합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "ServerHello (KeyShare) + EncryptedExtensions + Certificate + CertVerify + Finished",
+        "labelKo": "2단계: ServerHello + 인증서 + Finished",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서버가 암호군을 고르고 자신의 KeyShare, SNI에 맞는 X.509 인증서, 개인키 서명, Finished를 단 1번의 응답으로 모두 보냅니다."
+      },
+      {
+        "source": "0",
+        "target": "0",
+        "label": "인증서 체인(Root CA 서명)·도메인(SAN)·만료일 검증 (실패 시 Alert 45)",
+        "labelKo": "3단계: PKI 인증서 체인·만료일 검증",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "클라이언트가 OS 내장 Root CA로 서명 체인, SAN 도메인 일치, 유효 기간을 검증하며 하나라도 틀리면 Alert로 즉시 중단합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "Client Finished + 암호화된 HTTPS 요청 즉시 송신 (1-RTT 완료)",
+        "labelKo": "4단계: Finished + 암호화 HTTP 즉시 송신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "검증이 끝나면 대칭 AEAD 세션 키가 확정되어 Client Finished와 함께 첫 번째 암호화 HTTP 요청을 즉시 보냅니다."
+      }
+    ],
+    "L7-06": [
+      {
+        "source": "http11",
+        "target": "http2",
+        "label": "바이너리 프레이밍·헤더 압축(HPACK)·멀티플렉싱",
+        "labelKo": "HTTP/1.1 → HTTP/2 바이너리 다중화",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "HTTP/2는 텍스트 순차 전송을 바이너리 프레임 다중화와 HPACK 헤더 압축으로 바꿔 단일 TCP에서 다수 요청을 병렬 처리합니다."
+      },
+      {
+        "source": "http2",
+        "target": "tcp_hol",
+        "label": "단일 TCP 패킷 1개 유실 시 전 스트림 일시 정지",
+        "labelKo": "단일 TCP 공유 → TCP HOL 블로킹 한계",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "HTTP/2의 모든 스트림이 하나의 TCP 연결을 타므로 패킷 1개가 손실되면 재전송이 끝날 때까지 모든 스트림이 커널에서 대기합니다."
+      },
+      {
+        "source": "http2",
+        "target": "http3",
+        "label": "전송 계층을 TCP → UDP 위 QUIC으로 교체",
+        "labelKo": "HTTP/2 → HTTP/3 (QUIC/UDP 전환)",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "TCP의 커널 수준 순차 보장 제약을 넘기 위해 전송 계층을 UDP 443 위의 QUIC 프로토콜로 전환했습니다."
+      },
+      {
+        "source": "http3",
+        "target": "quic_benefit",
+        "label": "스트림 독립 재전송 · 0-RTT/1-RTT · Wi-Fi↔5G 연결 유지",
+        "labelKo": "독립 스트림·빠른 핸드셰이크·세션 유지",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "QUIC은 스트림별 독립 재전송과 TLS 1.3 내장 핸드셰이크, Connection ID 기반 IP 전환 무중단 유지를 제공합니다."
+      }
+    ],
+    "L7-07": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "Preflight: OPTIONS /api/orders (Origin, Access-Control-Request-Method: POST)",
+        "labelKo": "1단계: 브라우저 OPTIONS Preflight 질의",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "교차 출처에서 JSON 본문이나 Authorization 헤더를 담아 POST를 보낼 때 브라우저가 먼저 서버에 허용 여부를 OPTIONS로 묻습니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "허용 시 204 + Access-Control-Allow-Origin / Allow-Methods / Allow-Headers",
+        "labelKo": "2단계: 서버 CORS 허용 헤더 응답",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서버가 허용할 출처, 메서드, 커스텀 헤더를 Access-Control-Allow-* 헤더로 응답하면 브라우저가 본 요청 전송을 승인합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "본 요청: POST /api/orders (Origin: https://app.other.test, JSON)",
+        "labelKo": "3단계: Origin 헤더 포함 본 요청 전송",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "브라우저가 현재 웹 페이지의 출처를 Origin 헤더에 자동으로 담아 실제 POST /api/orders API 요청을 보냅니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "응답: HTTP 201 + Access-Control-Allow-Origin 헤더 포함 여부 검사",
+        "labelKo": "4단계: 서버 응답 도착 (ACAO 헤더 검사)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "서버의 HTTP 201 응답 패킷이 클라이언트 PC에 도착하며 브라우저는 Access-Control-Allow-Origin 헤더 일치 여부를 확인합니다."
+      },
+      {
+        "source": "0",
+        "target": "0",
+        "label": "브라우저 정책 판정: 헤더 일치 시 JS 전달, 누락 시 CORS Blocked 오류",
+        "labelKo": "5단계: 브라우저 최종 허용/차단 판정",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "허용 헤더가 일치하면 fetch()가 성공하고, 누락되거나 불일치하면 브라우저는 보안을 위해 JavaScript에 응답 전달을 차단합니다."
+      }
+    ],
+    "L7-08": [
+      {
+        "source": "0",
+        "target": "2",
+        "label": "최초 요청: GET /products",
+        "labelKo": "최초 GET 요청 (캐시 없음)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "브라우저 캐시에 해당 URL 항목이 없으므로 원본 웹 서버로 전체 응답을 요청합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "HTTP 200 OK (Cache-Control: max-age=60, ETag: \"v1\")",
+        "labelKo": "200 OK + Cache-Control·ETag 저장",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "서버가 60초 유효 기간(max-age=60)과 콘텐츠 해시 지문(ETag)을 함께 내려 보내 브라우저 캐시에 저장하게 합니다."
+      },
+      {
+        "source": "0",
+        "target": "0",
+        "label": "60초 이내 재방문: 네트워크 없이 로컬 캐시 즉시 HIT (0ms)",
+        "labelKo": "유효 기간 내 로컬 캐시 HIT (0ms)",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "max-age 60초 이내에는 서버로 패킷을 보내지 않고 브라우저 로컬 캐시에서 즉시 응답을 읽어 지연을 0ms로 줄입니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "60초 경과 재검증: GET /products (If-None-Match: \"v1\")",
+        "labelKo": "만료 후 ETag 조건부 재검증 요청",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "60초가 지나면 브라우저는 저장해 둔 ETag(\"v1\")를 If-None-Match 헤더에 실어 콘텐츠가 바뀌었는지만 서버에 확인합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "변경 없음: HTTP 304 Not Modified (본문 0B → 캐시 연장)",
+        "labelKo": "304 Not Modified (본문 생략·캐시 연장)",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "서버의 최신 ETag와 같으면 본문을 다시 보내지 않고 가벼운 304 헤더만 회신해 대역폭을 크게 절약합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "구 주소 요청: GET /old-shop → 301 Moved Permanently (Location: /products)",
+        "labelKo": "301 영구 리다이렉트 (Location 이동)",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "구 주소(/old-shop)로 요청이 오면 301 상태코드와 Location 헤더로 새 주소(/products)를 안내해 브라우저가 자동 이동합니다."
+      }
+    ],
+    "L7-10": [
+      {
+        "source": "0",
+        "target": "2",
+        "label": "WebSocket: GET /ws (Upgrade: websocket) → HTTP 101 Switching Protocols",
+        "labelKo": "WebSocket: HTTP 101 업그레이드",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "일반 HTTP GET 요청의 Upgrade: websocket 헤더로 시작해 서버가 HTTP 101을 회신하면 WebSocket 프레임 모드로 전환됩니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "WebSocket: 단일 TCP 위 전이중(Full-Duplex) 양방향 프레임 교환",
+        "labelKo": "WebSocket: 양방향 실시간 프레임",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "전환된 단일 TCP 연결 위에서 클라이언트와 서버가 HTTP 헤더 오버헤드 없이 양방향으로 메시지를 즉시 주고받습니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "SSE: GET /events (Accept: text/event-stream) → text/event-stream 스트림 유지",
+        "labelKo": "SSE: 일반 HTTP 이벤트 스트림 개시",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "표준 HTTP GET 요청으로 text/event-stream 응답을 열어 별도 프로토콜 업그레이드 없이 연결을 유지합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "SSE: 서버 → 클라이언트 단방향 실시간 푸시 (자동 재연결)",
+        "labelKo": "SSE: 서버→클라이언트 단방향 푸시",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "서버가 새 이벤트나 AI 응답 토큰을 data: 줄 단위로 계속 흘려보내며, 끊김 시 Last-Event-ID로 자동 재연결합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "gRPC: HTTP/2 POST /shop.Order/Create (Protobuf 바이너리 프레임)",
+        "labelKo": "gRPC: HTTP/2 + Protobuf 바이너리 호출",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "HTTP/2 스트림 위에서 JSON보다 훨씬 작고 빠른 Protobuf 바이너리 메시지로 원격 서비스 함수를 호출합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "gRPC: HTTP/2 멀티플렉싱·양방향 스트리밍 응답 + grpc-status: 0",
+        "labelKo": "gRPC: 다중 스트림 응답 + 상태 트레일러",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "단일 HTTP/2 연결로 다수 RPC와 스트리밍 응답을 병렬 처리하고 응답 끝의 HTTP/2 트레일러 헤더로 grpc-status를 반환합니다."
+      }
+    ],
+    "LNX-01": [
+      {
+        "source": "nic_rx",
+        "target": "ring_buf",
+        "label": "DMA 복사 + 하드웨어 IRQ",
+        "labelKo": "NIC → DMA Ring Buffer 복사",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "NIC가 CRC 검증을 통과한 프레임을 CPU 개입 없이 DMA로 커널 메모리의 RX Ring Buffer에 기록하고 인터럽트를 발생시킵니다."
+      },
+      {
+        "source": "ring_buf",
+        "target": "kern_ip_nf",
+        "label": "NAPI SoftIRQ(NET_RX) → sk_buff",
+        "labelKo": "NAPI 폴링 → sk_buff 커널 처리",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "커널 SoftIRQ가 링 버퍼에서 패킷 묶음을 꺼내 표준 커널 패킷 구조체(sk_buff)로 감싸 IP·netfilter 스택으로 올립니다."
+      },
+      {
+        "source": "kern_ip_nf",
+        "target": "kern_tcp_buf",
+        "label": "netfilter 통과 + 라우팅 판정",
+        "labelKo": "netfilter·라우팅 통과 → TCP 버퍼",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "방화벽·NAT 규칙과 로컬 라우팅 판정을 통과한 패킷이 TCP 시퀀스 순서대로 조립되어 해당 소켓 수신 버퍼에 쌓입니다."
+      },
+      {
+        "source": "kern_tcp_buf",
+        "target": "app_proc",
+        "label": "epoll 알림 → read()/recv() 복사",
+        "labelKo": "epoll 깨움 → 앱 소켓 데이터 읽기",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "커널이 epoll로 대기 중이던 서버 프로세스를 깨우면 앱이 read()/recv() 시스템 콜로 요청 데이터를 읽어 비즈니스 로직을 실행합니다."
+      }
+    ],
+    "LNX-02": [
+      {
+        "source": "cmd_iplink",
+        "target": "cmd_ipneigh",
+        "label": "인터페이스 UP 후 이웃 MAC(ARP) 학습",
+        "labelKo": "링크 활성화 → 이웃 ARP 테이블 학습",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "ip link에서 물리 링크(LOWER_UP)가 올라와야 같은 LAN의 게이트웨이와 ARP를 교환해 ip neigh 테이블이 채워집니다."
+      },
+      {
+        "source": "cmd_iplink",
+        "target": "cmd_ipaddr",
+        "label": "NIC에 IPv4/IPv6 CIDR 주소 바인딩",
+        "labelKo": "NIC 장치에 L3 IP/CIDR 주소 할당",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "ip link로 확인되는 물리·가상 인터페이스 위에 ip addr로 IPv4/IPv6 주소와 서브넷 마스크를 부여합니다."
+      },
+      {
+        "source": "cmd_ipaddr",
+        "target": "cmd_iproute",
+        "label": "할당된 서브넷 경로 자동 생성 + default via",
+        "labelKo": "IP 할당 → 직접 연결 경로·기본 경로 구성",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "인터페이스에 CIDR IP를 붙이면 해당 서브넷 직결 경로가 ip route에 자동 추가되고 기본 게이트웨이(default via)가 외부 경로를 완성합니다."
+      }
+    ],
+    "LNX-03": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "패킷 진입 → conntrack 세션 조회 & DNAT(PREROUTING)",
+        "labelKo": "PREROUTING: conntrack · DNAT 처리",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "NIC로 들어온 패킷은 라우팅 전에 PREROUTING 훅을 지나며 기존 세션 추적(conntrack)과 목적지 주소 변환(DNAT)이 수행됩니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "목적지 IP가 내 호스트인가? (로컬 vs 타 호스트)",
+        "labelKo": "커널 라우팅 분기 (로컬 vs 중계)",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "DNAT까지 반영된 최종 목적지 IP가 내 호스트 IP이면 로컬 수신으로, 다른 호스트·컨테이너 IP이면 포워딩 경로로 분기합니다."
+      },
+      {
+        "source": "2",
+        "target": "3",
+        "label": "로컬 목적지 → INPUT 훅(방화벽) → 로컬 소켓 전달",
+        "labelKo": "INPUT 훅: 호스트 방화벽 검사",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "내 호스트 프로세스로 들어오는 패킷은 INPUT 체인의 방화벽 규칙을 통과해야 비로소 로컬 소켓으로 전달됩니다."
+      },
+      {
+        "source": "2",
+        "target": "3",
+        "label": "타 호스트(컨테이너/라우터) → FORWARD 훅(ip_forward=1 필요)",
+        "labelKo": "FORWARD 훅: 라우터·컨테이너 중계",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "라우터나 Docker/K8s 호스트가 다른 대상에게 넘겨 주는 패킷은 ip_forward=1이 켜져 있을 때 FORWARD 체인을 통과합니다."
+      },
+      {
+        "source": "3",
+        "target": "4",
+        "label": "출구 POSTROUTING 훅: SNAT / MASQUERADE 적용 후 송출",
+        "labelKo": "POSTROUTING: SNAT/MASQUERADE 송출",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "패킷이 출력 NIC로 나가기 직전 POSTROUTING 훅에서 사설 IP를 외부 인터페이스 IP로 바꾸는 SNAT/MASQUERADE가 적용됩니다."
+      }
+    ],
+    "LNX-06": [
+      {
+        "source": "tool_ss",
+        "target": "tool_lsof",
+        "label": "포트 점유 PID·바인딩 주소 교차 확인",
+        "labelKo": "ss·lsof로 수신 포트·PID 교차 확정",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "Linux의 ss -lntp와 macOS/Linux의 lsof -nP -i로 어느 프로세스가 어느 IP·포트를 열고 있는지 정확히 확인합니다."
+      },
+      {
+        "source": "tool_ss",
+        "target": "tool_tcpdump",
+        "label": "포트는 열렸는데 통신 안 되면 실제 패킷 캡처",
+        "labelKo": "소켓 정상 확인 후 tcpdump 패킷 검증",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "포트가 0.0.0.0에 정상 LISTEN 중인데도 접속이 안 되면 tcpdump로 실제 SYN 패킷이 NIC에 도착하는지 확정합니다."
+      },
+      {
+        "source": "tool_tcpdump",
+        "target": "tool_pcap",
+        "label": "-w capture.pcap 저장 → Wireshark 정밀 분석",
+        "labelKo": "pcap 저장 → Wireshark 심층 분석",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "복잡한 TCP 재전송이나 TLS·MTU 문제는 tcpdump -w로 원시 pcap 파일을 저장해 Wireshark로 바이트 단위 분석을 수행합니다."
+      }
+    ],
+    "SEC-03": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "ClientHello (TLS 1.3 KeyShare)",
+        "labelKo": "1단계: 서비스 A ClientHello 개시",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서비스 A가 내부 Zero Trust 통신을 시작하기 위해 TLS 1.3 ClientHello와 키 공유값을 서비스 B로 전송합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "ServerHello + Server Certificate + CertificateRequest(클라이언트 증명 요구!)",
+        "labelKo": "2단계: 서버 인증서 + 클라이언트 인증서 요구",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서비스 B가 자신의 인증서를 제시함과 동시에 CertificateRequest 메시지로 서비스 A의 인증서 제출을 필수 요구합니다."
+      },
+      {
+        "source": "0",
+        "target": "0",
+        "label": "서비스 A가 서비스 B 인증서 검증 (사내 CA 서명 확인)",
+        "labelKo": "3단계: 서비스 A → 서비스 B 신원 검증",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서비스 A가 내부 공통 루트 CA를 기준으로 서비스 B의 인증서 유효성과 워크로드 신원을 확인합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "Client Certificate + CertificateVerify(개인키 서명) + Finished",
+        "labelKo": "4단계: 클라이언트 인증서·서명 제출",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서비스 A가 자신의 클라이언트 인증서와 개인키 소유 증명 서명(CertificateVerify)을 서비스 B로 회신합니다."
+      },
+      {
+        "source": "1",
+        "target": "1",
+        "label": "서비스 B가 서비스 A 인증서 검증 → 신원(SPIFFE ID/CN) 확인 후 허용",
+        "labelKo": "5단계: 상호 인증 완료 및 인가 확정",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서비스 B가 서비스 A의 인증서와 SPIFFE ID/CN을 검증해 인가된 내부 서비스임을 확정한 뒤 연결을 수락합니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "양방향 암호화 내부 API 통신 수행",
+        "labelKo": "6단계: Zero Trust 암호화 API 통신",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "양측 신원이 모두 암호학적으로 증명된 상태에서 모든 내부 요청·응답이 AEAD 암호화로 보호되어 오갑니다."
+      }
+    ],
+    "SEC-05": [
+      {
+        "source": "vpc_nacl",
+        "target": "nacl_trap",
+        "label": "무상태: 아웃바운드 1024-65535 누락 시 응답 DROP",
+        "labelKo": "Stateless NACL → 임시포트 응답 차단 주의",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "NACL은 연결 상태를 기억하지 않으므로 인바운드 443과 별개로 응답용 아웃바운드 임시포트(1024-65535)를 반드시 허용해야 합니다."
+      },
+      {
+        "source": "vpc_nacl",
+        "target": "vpc_sg",
+        "label": "서브넷 통과 후 인스턴스 ENI에서 SG 평가",
+        "labelKo": "서브넷 NACL 통과 → 인스턴스 SG 2차 검사",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "외부에서 들어온 패킷은 먼저 서브넷 경계의 NACL을 통과한 뒤, 대상 인스턴스 ENI에 붙은 Security Group 검사를 한 번 더 거칩니다."
+      },
+      {
+        "source": "vpc_sg",
+        "target": "sg_chain",
+        "label": "ALB SG → API SG → RDS SG ID 참조 체이닝",
+        "labelKo": "SG ID 참조 기반 3-Tier 최소 권한 격리",
+        "kind": "논리·구성",
+        "kindCode": "L",
+        "explanation": "Security Group 소스에 IP 대신 앞 계층의 SG ID를 지정해 오토스케일링 환경에서도 ALB→API→RDS 경로만 정밀 허용합니다."
+      }
+    ],
+    "SEC-06": [
+      {
+        "source": "def_anycast",
+        "target": "atk_vol",
+        "label": "글로벌 엣지 분산 흡수 · 스크러빙",
+        "labelKo": "Anycast·스크러빙 → 대역폭 공격 흡수",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "BGP Anycast로 전 세계 엣지 PoP가 대용량 볼륨·증폭 DDoS를 분산 흡수해 원본 데이터센터 회선 포화를 방지합니다."
+      },
+      {
+        "source": "def_syncookie",
+        "target": "atk_syn",
+        "label": "SYN 큐 메모리 할당 없이 쿠키 검증",
+        "labelKo": "SYN Cookies → L4 SYN Flood 무력화",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "SYN Cookies가 위조 SYN 패킷에 커널 상태 메모리를 할당하지 않고 정상 ACK 회신 여부만 검증해 SYN 큐 고갈을 막습니다."
+      },
+      {
+        "source": "def_waf",
+        "target": "atk_l7",
+        "label": "IP·경로별 Rate Limit 및 악성 패턴 차단",
+        "labelKo": "WAF·Rate Limit → L7 응용 공격 차단",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "TLS 종료 지점의 WAF와 Rate Limiter가 악성 HTTP 요청 패턴과 과도한 API 호출을 403/429로 차단해 백엔드 DB를 보호합니다."
+      }
+    ],
+    "TRB-01": [
+      {
+        "source": "diag_dns",
+        "target": "diag_route",
+        "label": "IP 확보 성공 → 경로·도달성 확인",
+        "labelKo": "1단계(DNS) 통과 → 2단계(L2/L3 경로)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "dig로 정확한 목적지 IP가 반환되면 DNS 이상은 배제하고, 다음으로 ip route와 traceroute로 네트워크 경로를 확인합니다."
+      },
+      {
+        "source": "diag_route",
+        "target": "diag_port",
+        "label": "라우팅 정상 → TCP 포트 연결 확인",
+        "labelKo": "2단계(경로) 통과 → 3단계(L4 포트·방화벽)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "라우팅과 게이트웨이가 정상이면 nc -zv와 서버 ss -lntp로 TCP 3-Way Handshake 성공 여부와 방화벽 차단을 가릅니다."
+      },
+      {
+        "source": "diag_port",
+        "target": "diag_app",
+        "label": "3-Way 성공 → TLS 인증서·HTTP 응답 확인",
+        "labelKo": "3단계(TCP) 통과 → 4단계(TLS·HTTP·CORS)",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "TCP 연결이 수립되면 L1~L4 인프라는 정상이므로 openssl s_client와 curl -v로 인증서, HTTP 상태코드, CORS를 진단합니다."
+      }
+    ],
+    "TRB-02": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "1) /etc/resolv.conf의 nameserver·search 도메인 확인",
+        "labelKo": "1단계: 호스트 resolv.conf 설정 점검",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "가장 먼저 호스트가 어떤 nameserver IP로 DNS 질의를 보내고 있는지, 잘못된 search 도메인이 붙는지 확인합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "2) dig shop.example.test → NXDOMAIN 또는 SERVFAIL 관측",
+        "labelKo": "2단계: 기본 DNS dig 응답 코드 확인",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "기본 DNS에 직접 dig를 실행해 레코드 없음(NXDOMAIN), 서버 오류(SERVFAIL), 무응답 타임아웃 중 어느 유형인지 확정합니다."
+      },
+      {
+        "source": "0",
+        "target": "3",
+        "label": "3) dig @8.8.8.8 shop.example.test 교차 조회 (사내 DNS vs 공용 DNS 분리)",
+        "labelKo": "3단계: 공용 DNS(@8.8.8.8) 교차 대조",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "공용 DNS 서버를 명시 지정해 같은 도메인을 질의함으로써 사내 DNS만의 문제인지 도메인 자체의 문제인지 가릅니다."
+      },
+      {
+        "source": "3",
+        "target": "0",
+        "label": "공용 DNS는 정상(203.0.113.10) → 사내 DNS 포워더/캐시 장애 확정",
+        "labelKo": "공용 DNS 정상 → 사내 DNS 장애 확정",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "8.8.8.8에서는 정상 IP가 나온다면 권한 도메인은 정상이므로 사내 DNS 리졸버 캐시·포워더·방화벽 UDP 53을 복구합니다."
+      },
+      {
+        "source": "0",
+        "target": "2",
+        "label": "둘 다 NXDOMAIN → 권한 네임서버의 A/CNAME 레코드 누락 복구",
+        "labelKo": "전역 NXDOMAIN → 권한 레코드 등록 복구",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "사내·공용 DNS 모두 NXDOMAIN이면 권한 네임서버에 A 또는 CNAME 레코드가 누락·오타 난 것이므로 레코드를 수정합니다."
+      }
+    ],
+    "TRB-03": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "1) nc -zv -w 3 203.0.113.10 443 실행",
+        "labelKo": "1단계: nc -zv로 L4 연결 시험",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "3초 타임아웃을 준 nc -zv 명령으로 대상 IP와 포트에 TCP 3-Way Handshake가 성립하는지 시험합니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "분류 A: 3초 대기 후 timed out → 방화벽 DROP 또는 NACL 아웃바운드 누락 의심",
+        "labelKo": "분류 A: 타임아웃 → DROP/경로 점검",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "아무 응답 없이 타임아웃되면 중간 방화벽·Security Group의 DROP이나 Stateless NACL 아웃바운드 누락을 우선 확인합니다."
+      },
+      {
+        "source": "2",
+        "target": "0",
+        "label": "분류 B: 즉시 refused → 대상 서버 tcpdump에 SYN 도착 + 커널이 RST 회신",
+        "labelKo": "분류 B: 즉시 refused → TCP RST 확인",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "1초도 안 되어 Connection refused가 떴다면 패킷은 목적지에 도달했고 상대가 TCP RST로 거절했다는 확실한 신호입니다."
+      },
+      {
+        "source": "2",
+        "target": "2",
+        "label": "서버 측 ss -lntp 확인: 포트 미기동 또는 127.0.0.1 바인딩 발견 → 0.0.0.0 수정",
+        "labelKo": "서버 ss -lntp로 프로세스·바인딩 복구",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "대상 서버에서 ss -lntp를 실행해 서비스가 내려가 있거나 127.0.0.1에만 묶여 있는 설정을 0.0.0.0 수신으로 복구합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "서버 tcpdump에 SYN 자체가 안 찍힘 → 앞단 방화벽/SG/라우팅 수정",
+        "labelKo": "서버 tcpdump 무도착 → 앞단 ACL 복구",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "서버 측 tcpdump에 클라이언트 SYN 패킷 자체가 찍히지 않는다면 서버 밖 앞단 방화벽·SG·라우팅 정책을 수정합니다."
+      }
+    ],
+    "TRB-04": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "1) openssl s_client -connect 203.0.113.10:443 -servername shop.example.test",
+        "labelKo": "1단계: openssl s_client + SNI 접속",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "-servername으로 정확한 SNI 도메인을 지정해 실제 TLS 핸드셰이크를 수행하고 서버가 제시하는 인증서를 그대로 받습니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "2) 서버 인증서 체인(depth=0, depth=1) 및 Verify return code 반환",
+        "labelKo": "2단계: 인증서 체인·검증 코드 수신",
+        "kind": "관측·조회",
+        "kindCode": "O",
+        "explanation": "응답 출력에서 인증서 체인 목록(depth=0 리프, depth=1 중간 CA)과 Verify return code 숫자를 확인합니다."
+      },
+      {
+        "source": "0",
+        "target": "0",
+        "label": "3) 오류 분기: code 10(만료) / code 21(중간 CA 체인 누락) / SAN 불일치 판별",
+        "labelKo": "3단계: 만료·체인 누락·SAN 원인 확정",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "코드 10은 인증서 만료(또는 로컬 시계 오차), 코드 20/21은 중간 CA 누락 또는 사설 CA 미신뢰, 도메인 불일치는 SAN 누락입니다."
+      },
+      {
+        "source": "0",
+        "target": "1",
+        "label": "4) fullchain.pem 교체 또는 갱신 후 Verify return code: 0 (ok) 확인",
+        "labelKo": "4단계: fullchain 갱신 → return code 0 확인",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "중간 CA가 포함된 fullchain.pem을 적용하고 프록시를 리로드한 뒤 Verify return code: 0 (ok)으로 복구를 검증합니다."
+      }
+    ],
+    "TRB-05": [
+      {
+        "source": "0",
+        "target": "1",
+        "label": "HTTPS 요청 정상 도착 (클라이언트↔프록시 TLS·TCP 정상)",
+        "labelKo": "외부 구간 정상 통과 → 프록시 진입",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "클라이언트와 L7 프록시 사이의 DNS·방화벽·TLS는 정상 완료되었으며 이제 프록시 뒤쪽 업스트림 구간에서 원인을 찾습니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "Case 502: 프록시가 API(:8080)로 연결했으나 RST/비정상 응답 즉시 수신",
+        "labelKo": "502 원인: 업스트림 연결 거절/크래시",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "프록시가 백엔드 API 포트로 중계했으나 앱이 OOMKilled로 죽었거나 포트가 닫혀 즉시 RST 또는 깨진 응답이 돌아온 상태입니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "프록시 → 클라이언트 HTTP 502 Bad Gateway 반환",
+        "labelKo": "프록시 → 502 Bad Gateway 응답",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "유효한 업스트림 응답을 받지 못한 L7 프록시가 클라이언트에게 HTTP 502 Bad Gateway를 반환합니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "Case 504: API가 느린 DB 쿼리로 60초 이상 응답 없음 → 프록시 타임아웃",
+        "labelKo": "504 원인: 업스트림 응답 시간 초과",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "백엔드 연결은 성립했지만 느린 DB 락·외부 API 지연 때문에 프록시의 proxy_read_timeout(예: 60초) 안에 응답이 오지 않습니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "프록시 → 클라이언트 HTTP 504 Gateway Timeout 반환",
+        "labelKo": "프록시 → 504 Gateway Timeout 응답",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "대기 한도를 넘긴 프록시가 업스트림 연결을 끊고 클라이언트에게 HTTP 504 Gateway Timeout을 돌려줍니다."
+      },
+      {
+        "source": "1",
+        "target": "0",
+        "label": "Case 503: 헬스체크 통과 API 0대 → 프록시가 업스트림 시도 없이 즉시 503 반환",
+        "labelKo": "503 원인: 정상 백엔드 0대 즉시 거절",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "타깃 그룹의 모든 백엔드가 헬스체크 실패(Unhealthy)로 격리되면 프록시가 백엔드 호출 없이 즉시 503을 반환합니다."
+      }
+    ],
+    "TRB-06": [
+      {
+        "source": "0",
+        "target": "3",
+        "label": "짧은 TCP SYN·작은 HTTP GET (100B) → 정상 통과!",
+        "labelKo": "소용량 패킷(SYN·GET) 정상 통과",
+        "kind": "데이터 경로",
+        "kindCode": "D",
+        "explanation": "크기가 1420B보다 훨씬 작은 TCP SYN과 짧은 HTTP GET 요청은 터널 구간을 문제없이 통과해 원인을 감춥니다."
+      },
+      {
+        "source": "3",
+        "target": "1",
+        "label": "대용량 응답 (1500B, DF=1) 송신 → 터널 MTU 1420 초과!",
+        "labelKo": "1500B 대용량 응답 → 터널 MTU 초과",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서버가 DF=1 비트를 켠 1500바이트 대용량 응답을 보내면 MTU 1420인 VPN/VXLAN 터널 라우터가 그대로 넘길 수 없습니다."
+      },
+      {
+        "source": "1",
+        "target": "2",
+        "label": "라우터가 패킷 폐기 + ICMP Type 3 Code 4(Fragmentation Needed) 송신",
+        "labelKo": "라우터 → ICMP Fragmentation Needed",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "터널 라우터가 패킷을 폐기하면서 서버에게 '최대 1420B로 줄여 보내라'고 알리는 ICMP Type 3 Code 4를 회신합니다."
+      },
+      {
+        "source": "2",
+        "target": "2",
+        "label": "오설정 방화벽이 모든 ICMP를 DROP → 서버가 MTU 축소 신호를 못 받음!",
+        "labelKo": "방화벽 ICMP 일괄 차단 → PMTUD 실패",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "중간 방화벽이 보안 명목으로 모든 ICMP를 차단해 버리면 경로 MTU 탐색(PMTUD) 오류 통지가 서버에 닿지 못하고 사라집니다."
+      },
+      {
+        "source": "3",
+        "target": "1",
+        "label": "서버가 1500B만 계속 재전송 → 연결 영구 멈춤 (MTU 블랙홀)",
+        "labelKo": "1500B 무한 재전송 → MTU 블랙홀 멈춤",
+        "kind": "보안·변환",
+        "kindCode": "S",
+        "explanation": "서버는 이유를 모른 채 계속 1500바이트 세그먼트만 재전송하고 라우터는 매번 버리면서 대용량 통신만 영구 정지합니다."
+      },
+      {
+        "source": "1",
+        "target": "3",
+        "label": "해결: ICMP Type 3 Code 4 허용 또는 터널 경계 TCP MSS Clamping(1380B)",
+        "labelKo": "해결: ICMP 3/4 허용 · TCP MSS Clamping",
+        "kind": "제어·준비",
+        "kindCode": "C",
+        "explanation": "방화벽에서 ICMP Type 3 Code 4를 허용하거나 터널 경계 라우터에서 TCP SYN의 MSS 값을 1380 이하로 조정해 근본 해결합니다."
+      }
     ]
   }
 }
