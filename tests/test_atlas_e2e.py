@@ -1,0 +1,241 @@
+"""Full Playwright E2E test suite for Network Interactive Atlas & Live Packet Simulator."""
+from __future__ import annotations
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class _LiveApiHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        if self.path == "/cors-ok":
+            payload = json.dumps({"live": True, "source": "local-test-server"}).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            self.wfile.write(payload)
+        else:
+            payload = b'{"secret":"no-cors"}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(payload)
+
+    def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+        return
+
+
+def main() -> None:
+    server = HTTPServer(("127.0.0.1", 0), _LiveApiHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+            errors: list[str] = []
+            page = browser.new_page(viewport={"width": 1440, "height": 960})
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto((ROOT / "index.html").as_uri())
+            page.wait_for_function("window.NA && window.NA.state && window.NA.state.view")
+
+            # 1. Default landing: Atlas mode L0-01 + clean initial history
+            assert page.evaluate("NA.state.mode") == "atlas"
+            assert page.evaluate("NA.state.view.id") == "L0-01"
+            assert page.locator("#back").is_disabled() and page.locator("#forward").is_disabled()
+            assert "L0-01" in page.title()
+
+            # Traverse all views in Chapter 1 (all 4 SVG types: graph, sequence, topology, packet)
+            counts = page.evaluate("""() => {
+              let c = {views:0, nodes:0, edges:0, steps:0, fields:0, deploys:0};
+              for (const vid of NA.data.order) {
+                NA.go(vid); c.views++;
+                const v = NA.state.view;
+                if (!document.querySelector('#world svg')) throw Error(vid + ' missing svg');
+                if (v.typ === 'graph') {
+                  for (const k of v.nodes) { NA.select({type:'node', key:k}, false); c.nodes++; }
+                  for (let i = 0; i < v.edges.length; i++) { NA.select({type:'edge', key:String(i)}, false); c.edges++; }
+                } else if (v.typ === 'sequence') {
+                  for (let i = 0; i < v.steps.length; i++) { NA.setStep(i, false); c.steps++; }
+                } else if (v.typ === 'packet') {
+                  for (const g of document.querySelectorAll('#world [data-field]')) { NA.select({type:'field', key:g.dataset.field}, false); c.fields++; }
+                } else if (v.typ === 'topology') {
+                  for (const g of document.querySelectorAll('#world [data-deploy]')) { NA.select({type:'deploy', key:g.dataset.deploy}, false); c.deploys++; }
+                }
+              }
+              return c;
+            }""")
+            assert counts["views"] == 6 and counts["fields"] >= 10 and counts["steps"] == 10, counts
+
+            # 2. Switch to Live Packet Simulator & verify full 6-stage lifecycle + TLS decrypt + Hex bidirectional highlight
+            page.locator("#mode-sim").click()
+            page.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.trace && NA.simUI.state.trace.hops.length >= 20")
+            phases = page.evaluate("[...new Set(NA.simUI.state.trace.hops.map(h => h.phase))]")
+            for ph in ("ARP", "DNS", "TCP", "TLS", "HTTP", "DB"):
+                assert ph in phases, phases
+            assert "HTTP 200" in page.locator("#sim-browser-card").inner_text()
+
+            # Find external encrypted HTTPS request hop (pc -> sw HTTP phase)
+            enc_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.phase==='HTTP' && h.direction==='req' && h.fromDevice==='pc')")
+            assert enc_idx >= 0
+            page.evaluate("i => NA.simUI.setHop(i)", enc_idx)
+            assert page.locator("#sim-decrypt-wrap").is_visible()
+            assert "암호문" in page.locator("#sim-layer-tree").inner_text()
+            page.locator("#sim-opt-decrypt").check()
+            assert "GET /products HTTP/1.1" in page.locator("#sim-layer-tree").inner_text()
+
+            # Bidirectional Field <-> Hex highlight
+            page.locator("#sim-layer-tree .field-row[data-range-id='l3-ttl']").click()
+            assert page.locator("#sim-hex-dump .hb.hl[data-range-id='l3-ttl']").count() == 1
+            page.locator("#sim-hex-dump .hb[data-range-id='l3-src']").first.click()
+            assert page.locator("#sim-layer-tree .field-row.active[data-range-id='l3-src']").count() == 1
+            page.locator("#sim-opt-decrypt").uncheck()
+
+            # Internal Proxy -> API hop has TLS terminated + X-Forwarded-For DIFF
+            int_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.phase==='HTTP' && h.direction==='req' && h.fromDevice==='proxy')")
+            assert int_idx >= 0
+            page.evaluate("i => NA.simUI.setHop(i)", int_idx)
+            assert "X-Forwarded-For" in page.locator("#sim-layer-tree").inner_text()
+            assert page.locator("#sim-layer-tree .diff-tag").count() >= 1
+
+            # 3. Verify all 7 one-click fault presets + live recovery via device drawer
+            expected_faults = [
+                ("dns-nxdomain", "NXDOMAIN"),
+                ("fw-block-443", "Connection timed out"),
+                ("ttl-exceeded", "ICMP Time Exceeded"),
+                ("backend-down", "503"),
+                ("tls-expired", "ERR_CERT_DATE_INVALID"),
+                ("cors-block", "CORS Blocked"),
+                ("arp-miss", "ARP Timeout"),
+            ]
+            for fid, needle in expected_faults:
+                page.select_option("#sim-fault-select", fid)
+                page.wait_for_function("NA.simUI.state.trace && NA.simUI.state.trace.hops.length > 0")
+                assert needle in page.locator("#sim-browser-card").inner_text(), f"{fid}: missing {needle}"
+
+            # Fix fw-block-443 directly inside Firewall device drawer and re-run -> HTTP 200
+            page.locator("#sim-tab-browser").click()
+            page.select_option("#sim-fault-select", "fw-block-443")
+            assert "Connection timed out" in page.locator("#sim-browser-card").inner_text()
+            page.locator("#sim-topology-svg [data-sim-device='fw']").click()
+            assert page.locator("#sim-device-drawer").is_visible()
+            page.locator("#sim-device-body input[data-dev-cfg='fw.allow443']").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
+            page.locator("#sim-drawer-close").click()
+
+            # 4. REST API Console (POST /api/orders -> 201, GET /api/auth/me -> 401)
+            page.select_option("#sim-fault-select", "normal")
+            page.select_option("#sim-req-preset", "rest-post-order")
+            assert "HTTP 201" in page.locator("#sim-browser-card").inner_text()
+            page.select_option("#sim-req-preset", "rest-auth-401")
+            assert "HTTP 401" in page.locator("#sim-browser-card").inner_text()
+
+            # 5. Real fetch() Hybrid Mode (localhost CORS OK -> live-fetch, CORS missing -> cors-blocked)
+            page.locator("#sim-tab-rest").click()
+            page.locator("#sim-opt-live").check()
+            page.locator("#sim-opt-arp").check()
+            page.locator("#sim-opt-dns").check()
+            page.locator("#sim-opt-ka").check()
+            page.locator("#sim-rest-method").select_option("GET")
+            page.locator("#sim-rest-headers").fill("Accept: application/json")
+            page.locator("#sim-rest-url").fill(f"http://127.0.0.1:{port}/cors-ok")
+            page.locator("#sim-send-rest").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.provenance === 'live-fetch'")
+            assert "local-test-server" in page.locator("#sim-browser-card").inner_text()
+            assert "실제 HTTP 응답" in page.locator("#sim-browser-card").inner_text()
+
+            page.locator("#sim-rest-url").fill(f"http://127.0.0.1:{port}/cors-fail")
+            page.locator("#sim-send-rest").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.provenance === 'cors-blocked'")
+            assert "CORS" in page.locator("#sim-browser-card").inner_text()
+
+            # 6. Unified Browser History across Atlas <-> Simulator
+            hpage = browser.new_page(viewport={"width": 1440, "height": 960})
+            hpage.on("pageerror", lambda e: errors.append(str(e)))
+            hpage.goto((ROOT / "index.html").as_uri())
+            hpage.wait_for_function("NA.state.view.id === 'L0-01'")
+            hpage.locator("#nav [data-go='L0-04']").click()
+            assert hpage.evaluate("NA.state.view.id") == "L0-04"
+            hpage.locator("#mode-sim").click()
+            hpage.wait_for_function("NA.state.mode === 'sim'")
+            hpage.select_option("#sim-fault-select", "fw-block-443")
+            hpage.go_back()
+            hpage.wait_for_function("NA.state.mode === 'sim' && NA.state.simState.faultId === 'normal'")
+            hpage.go_back()
+            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-04'")
+            hpage.go_back()
+            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-01'")
+            hpage.go_forward()
+            hpage.wait_for_function("NA.state.mode === 'atlas' && NA.state.view.id === 'L0-04'")
+            hpage.close()
+
+            # 7. WCAG AA Accessibility audit (skip link, modal closedby & focus restore, tables, unlabeled buttons)
+            page.locator("#mode-atlas").click()
+            page.wait_for_function("NA.state.mode === 'atlas'")
+            assert page.locator("a.skip-link[href='#main-anchor']").count() == 1
+            assert page.locator("#modal[closedby='any'][aria-labelledby='modal-title']").count() == 1
+            unlabeled = page.evaluate("""() => [...document.querySelectorAll('button')].filter(b => {
+              const s = getComputedStyle(b);
+              if (s.display === 'none' || s.visibility === 'hidden' || b.closest('[hidden]')) return false;
+              const txt = [...b.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n.getAttribute('aria-hidden') !== 'true')).map(n => n.textContent).join('').trim();
+              return !txt && !b.getAttribute('aria-label');
+            }).map(b => b.id || b.outerHTML.slice(0, 60))""")
+            assert not unlabeled, unlabeled
+            page.locator("#diag-open").focus()
+            page.locator("#diag-open").click()
+            assert page.locator("#modal .table-wrapper[role='region'][tabindex='0']").count() >= 2
+            assert page.locator("#modal .diag-table th[scope='col']").count() >= 7
+            page.locator("#modal-close").click()
+            assert page.evaluate("document.activeElement && document.activeElement.id") == "diag-open"
+
+            # 8. 4-Viewport Responsive Checks across BOTH Atlas and Simulator modes
+            for w, h, is_mob in [(1440, 960, False), (820, 1024, False), (390, 844, True), (320, 640, True)]:
+                vp = browser.new_page(viewport={"width": w, "height": h}, is_mobile=is_mob, has_touch=is_mob)
+                vp.on("pageerror", lambda e: errors.append(str(e)))
+                vp.goto((ROOT / "index.html").as_uri())
+                vp.wait_for_function("NA.state.view.id === 'L0-01'")
+                for mode_btn in ("#mode-atlas", "#mode-sim"):
+                    vp.locator(mode_btn).click()
+                    if mode_btn == "#mode-sim":
+                        vp.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.trace")
+                    m = vp.evaluate("""() => {
+                      const hdr = document.querySelector('header');
+                      const simView = document.querySelector('#sim-view');
+                      const simRect = simView && !simView.hidden ? simView.getBoundingClientRect() : null;
+                      const hexPane = document.querySelector('#sim-hex-pane');
+                      const hexRect = hexPane && getComputedStyle(hexPane).display !== 'none' && !simView.hidden ? hexPane.getBoundingClientRect() : null;
+                      const smallBtns = [...document.querySelectorAll('header button')].filter(b => {
+                        const r = b.getBoundingClientRect();
+                        return r.width > 0 && r.height > 0 && (r.width < 24 || r.height < 24);
+                      }).map(b => ({id: b.id, w: Math.round(b.getBoundingClientRect().width), h: Math.round(b.getBoundingClientRect().height)}));
+                      return {
+                        docOverflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+                        hdrOverflow: hdr.scrollWidth > hdr.clientWidth + 1,
+                        simOverflow: simRect ? (simRect.width > window.innerWidth + 1 || simView.scrollWidth > window.innerWidth + 1) : false,
+                        hexOffscreen: hexRect ? (hexRect.right > window.innerWidth + 2 || hexRect.left >= window.innerWidth) : false,
+                        smallBtns
+                      };
+                    }""")
+                    assert not m["docOverflow"], f"{w}x{h} {mode_btn} docOverflow: {m}"
+                    assert not m["hdrOverflow"], f"{w}x{h} {mode_btn} hdrOverflow: {m}"
+                    assert not m["simOverflow"], f"{w}x{h} {mode_btn} simOverflow: {m}"
+                    assert not m["hexOffscreen"], f"{w}x{h} {mode_btn} hexOffscreen: {m}"
+                    assert not m["smallBtns"], f"{w}x{h} {mode_btn} smallBtns: {m}"
+                vp.close()
+
+            assert not errors, errors
+            print("E2E passed OK:", json.dumps(counts, ensure_ascii=False))
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    main()

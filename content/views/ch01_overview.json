@@ -1,0 +1,255 @@
+[
+  {
+    "id": "L0-01",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "전체 시스템",
+    "title": "브라우저에 주소를 입력하면 벌어지는 일",
+    "summary": "고객 브라우저가 shop.example.test를 열 때 DNS 이름 해석, 방화벽·프록시 진입, API·DB 처리까지 거치는 전체 네트워크 구성입니다.",
+    "typ": "graph",
+    "simPreset": "web-standard",
+    "refs": "MDN_HTTP RFC9110 RFC1035",
+    "docsKeyword": "MDN An overview of HTTP / RFC 9110 / DNS resolution",
+    "groups": [
+      {"id": "g-home", "label": "클라이언트 홈 LAN (192.168.1.0/24)", "nodes": ["browser", "l2_switch", "nat_router"], "tone": "blue"},
+      {"id": "g-inet", "label": "인터넷 · 공용 인프라", "nodes": ["recursive_dns", "isp_router"], "tone": "slate"},
+      {"id": "g-dc", "label": "서비스 데이터센터 (203.0.113.10)", "nodes": ["edge_fw", "l7_proxy", "api_server", "pg_db"], "tone": "green"}
+    ],
+    "nodes": ["browser", "l2_switch", "nat_router", "recursive_dns", "isp_router", "edge_fw", "l7_proxy", "api_server", "pg_db"],
+    "edges": [
+      ["browser", "l2_switch", "Ethernet frame [L2]"],
+      ["l2_switch", "nat_router", "Forward to GW MAC [L2]"],
+      ["nat_router", "isp_router", "SNAT 198.51.100.25 [L3]"],
+      ["isp_router", "recursive_dns", "DNS query UDP :53 [L7]"],
+      ["isp_router", "edge_fw", "HTTPS TCP :443 [L4/L6]"],
+      ["edge_fw", "l7_proxy", "ACL allow + DNAT [L4]"],
+      ["l7_proxy", "api_server", "TLS term -> HTTP :8080 [L7]"],
+      ["api_server", "pg_db", "SQL query TCP :5432 [L7]"]
+    ],
+    "chapter": "브라우저 주소창에 https://shop.example.test를 입력하고 엔터를 누르면, 화면이 뜨기까지 단 한 번의 통신이 아니라 여러 계층과 장비가 역할별로 협력합니다.\n\n#### 동작과 관계\n먼저 클라이언트 PC는 도메인 이름을 IP 주소(203.0.113.10)로 바꾸기 위해 재귀 DNS 서버(198.51.100.53)에 UDP 53으로 질의합니다. 이후 실제 웹 요청은 홈 LAN의 L2 스위치와 L3 NAT 라우터(사설 IP 192.168.1.10을 공인 IP 198.51.100.25로 변환)를 거쳐 인터넷 라우터를 통과합니다. 서비스 입구의 경계 방화벽이 TCP 443 포트를 허용하고 DMZ의 L7 리버스 프록시(10.10.10.10)로 전달하면, 프록시가 TLS 암호화를 풀고 백엔드 API 서버(10.10.20.11:8080)와 PostgreSQL DB(10.10.30.20:5432)를 거쳐 응답을 돌려줍니다.\n\n#### 핵심 구분\n이름을 IP로 바꾸는 DNS 조회 경로와 실제 웹 데이터를 주고받는 HTTPS 경로는 완전히 별개의 통신입니다. DNS가 성공해도 방화벽이 443 포트를 막으면 접속이 실패하고, 반대로 DNS가 실패해도 IP 주소로 직접 접속하면 방화벽과 프록시까지는 도달할 수 있습니다.",
+    "faq": [
+      ["브라우저가 주소창에 URL을 치면 바로 웹 서버로 패킷을 보내나요?", "아니요. 네트워크 장비는 도메인 문자열이 아니라 숫자 IP 주소로 경로를 찾습니다. 먼저 DNS 조회로 203.0.113.10을 알아낸 뒤, 그 IP로 TCP 3-Way Handshake와 TLS 핸드셰이크를 완료해야 비로소 HTTP 요청을 보냅니다.", "go", "L0-02", "6단계 시간축 보기"],
+      ["집 PC의 사설 IP(192.168.1.10)가 그대로 인터넷 서버까지 전달되나요?", "아닙니다. 사설 IP는 인터넷에서 라우팅되지 않으므로 L3 NAT 라우터가 출발지 IP를 공인 IP(198.51.100.25)와 고유 포트로 바꿔 내보내고, 응답이 오면 다시 PC로 역변환합니다.", "sim", "web-standard", "시뮬레이터에서 NAT 확인"]
+    ],
+    "related": ["L0-02", "L0-04", "L0-06"]
+  },
+  {
+    "id": "L0-02",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "동작 흐름",
+    "title": "요청 1건의 6단계 시간축 여정",
+    "summary": "ARP, DNS, TCP 3-Way Handshake, TLS 1.3, HTTP 요청·응답, DB 조회가 시간 순서대로 어떻게 이어지는지 단계별로 확인합니다.",
+    "typ": "sequence",
+    "simPreset": "web-standard",
+    "refs": "RFC826 RFC1035 RFC9293 RFC8446 RFC9110",
+    "docsKeyword": "ARP RFC 826 / TCP 3-Way Handshake / TLS 1.3 RFC 8446",
+    "participants": ["클라이언트 PC", "L3 NAT 라우터", "재귀 DNS", "L7 프록시/LB", "API 서버", "DB 서버"],
+    "nodes": [],
+    "steps": [
+      [0, 1, "ARP Request/Reply: GW MAC 조회"],
+      [0, 2, "DNS Query: shop.example.test → 203.0.113.10"],
+      [0, 3, "TCP SYN → SYN-ACK → ACK (3-Way)"],
+      [0, 3, "TLS 1.3 Handshake (SNI · 인증서 검증)"],
+      [0, 3, "HTTPS GET /api/products (암호화 전송)"],
+      [3, 4, "TLS 종료 후 HTTP GET + X-Forwarded-For"],
+      [4, 5, "SQL SELECT products (:5432)"],
+      [5, 4, "SQL 결과 행 반환"],
+      [4, 3, "HTTP 200 OK (JSON 응답)"],
+      [3, 0, "TLS 재암호화 후 브라우저로 200 OK 전달"]
+    ],
+    "stateRows": [
+      "L2 준비 · 기본 게이트웨이(192.168.1.1)의 MAC 주소 확보",
+      "이름 해석 · shop.example.test → 203.0.113.10 (UDP 53)",
+      "L4 연결 확립 · 클라이언트 ↔ L7 프록시 TCP 세션 ESTABLISHED",
+      "L6 암호 채널 · TLS 1.3 세션 키 합의 및 서버 인증서 검증 완료",
+      "L7 요청 송신 · 암호화된 HTTPS 요청이 프록시에 도달",
+      "TLS 종료 · L7 프록시가 평문 HTTP 경로와 헤더를 해석해 API로 전달",
+      "업무 데이터 조회 · API 서버가 내부 망 DB(:5432)에 SQL 실행",
+      "DB 응답 · 상품 목록 데이터를 API 서버로 반환",
+      "앱 응답 생성 · API 서버가 JSON 본문과 200 OK 헤더 반환",
+      "클라이언트 수신 · 프록시가 TLS로 감싸 응답, 브라우저 화면 갱신"
+    ],
+    "chapter": "웹 요청 1건이 완료되기까지 실제 회선 위에는 최소 6단계의 프로토콜 교환이 순차적으로 발생합니다.\n\n#### 동작과 관계\n처음 접속하는 환경(캐시가 비어 있는 상태)에서는 ① 같은 LAN 게이트웨이 MAC을 찾는 ARP, ② 도메인을 IP로 바꾸는 DNS, ③ 신뢰 연결을 여는 TCP 3-Way Handshake, ④ 암호화 키를 합의하는 TLS 1.3 Handshake, ⑤ 실제 HTTP 요청·응답과 프록시·DB 전달 순서로 진행됩니다. 캐시(ARP·DNS)와 HTTP Keep-Alive가 켜져 있으면 1~4단계가 생략되어 지연 시간(RTT)이 크게 줄어듭니다.\n\n#### 핵심 구분\n브라우저 개발자 도구의 Timing 탭에서 보이는 DNS Lookup, Initial Connection(TCP), SSL(TLS), Waiting for Server Response(TTFB)가 정확히 이 시퀀스의 각 단계에 대응합니다. 어느 단계가 느린지 보면 장애 위치가 즉시 좁혀집니다.",
+    "conceptCheck": {
+      "q": "ARP 캐시와 DNS 캐시가 모두 비어 있는 상태에서 처음 HTTPS API를 호출할 때, 실제 HTTP 요청 바이트가 전송되기 전에 먼저 끝나야 하는 순서는 무엇인가요?",
+      "c": [
+        "HTTP 요청 → TLS → TCP → DNS",
+        "게이트웨이 ARP → DNS 조회 → TCP 3-Way Handshake → TLS Handshake",
+        "DNS 조회 → HTTP 요청 → TCP 3-Way Handshake"
+      ],
+      "a": 1,
+      "why": "이더넷 프레임을 보낼 게이트웨이 MAC(ARP), 목적지 IP(DNS), 전송 연결(TCP), 암호화 채널(TLS)이 차례로 준비되어야 비로소 암호화된 HTTP 요청을 전송할 수 있습니다."
+    },
+    "related": ["L0-01", "L0-04", "L0-06"]
+  },
+  {
+    "id": "L0-03",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "개념 계층",
+    "title": "OSI 7계층과 TCP/IP 4계층의 실무 대응",
+    "summary": "이론적 OSI 7계층과 실제 인터넷 구현인 TCP/IP 4계층, 그리고 각 계층을 대표하는 프로토콜·장비·진단 도구를 한눈에 대응시킵니다.",
+    "typ": "graph",
+    "refs": "RFC791 RFC9293 RFC9110",
+    "docsKeyword": "OSI model / TCP/IP Internet Protocol Suite",
+    "groups": [
+      {"id": "g-l7", "label": "응용 계층 (OSI L5·L6·L7 / TCP-IP Application)", "nodes": ["layer_app", "proto_app"], "tone": "green"},
+      {"id": "g-l4", "label": "전송 계층 (OSI L4 / TCP-IP Transport)", "nodes": ["layer_trans", "proto_trans"], "tone": "blue"},
+      {"id": "g-l3", "label": "네트워크 계층 (OSI L3 / TCP-IP Internet)", "nodes": ["layer_net", "proto_net"], "tone": "amber"},
+      {"id": "g-l2", "label": "링크·물리 계층 (OSI L1·L2 / Network Access)", "nodes": ["layer_link", "proto_link"], "tone": "slate"}
+    ],
+    "nodes": ["layer_app", "proto_app", "layer_trans", "proto_trans", "layer_net", "proto_net", "layer_link", "proto_link"],
+    "edges": [
+      ["layer_app", "proto_app", "HTTP·DNS·TLS · L7 프록시"],
+      ["layer_app", "layer_trans", "소켓으로 페이로드 전달"],
+      ["layer_trans", "proto_trans", "TCP·UDP·포트 · L4 방화벽/LB"],
+      ["layer_trans", "layer_net", "세그먼트 캡슐화"],
+      ["layer_net", "proto_net", "IPv4/IPv6·ICMP · L3 라우터"],
+      ["layer_net", "layer_link", "패킷 캡슐화"],
+      ["layer_link", "proto_link", "Ethernet·MAC·ARP · L2 스위치"]
+    ],
+    "chapter": "네트워크를 계층으로 나누는 이유는 하위 물리 회선이 유선에서 Wi-Fi로 바뀌어도 상위 HTTP 앱 코드를 한 줄도 고치지 않기 위해서입니다.\n\n#### 동작과 관계\n실무에서는 OSI 5~7계층을 묶어 응용 계층(HTTP, DNS, TLS)으로 보고, L4 전송 계층(TCP, UDP, 포트)이 프로세스 간 전달을, L3 네트워크 계층(IP, 라우팅)이 서로 다른 망 간 경로 탐색을, L1~L2 링크 계층(이더넷, MAC, 스위치)이 바로 옆 장비까지의 프레임 전달을 맡습니다. 대표 장비 역시 자신이 해석하는 최고 계층에 따라 L2 스위치, L3 라우터, L4 방화벽/LB, L7 리버스 프록시로 구분합니다.\n\n#### 핵심 구분\nOSI 7계층은 장애 위치를 말로 합의하기 위한 참조 모델(예: L3 라우팅은 되는데 L4 포트가 막혔다)이고, 실제 OS 커널과 인터넷 표준은 TCP/IP 4계층 스택으로 구현되어 있습니다.",
+    "conceptCheck": {
+      "q": "HTTP 경로(/api/orders)를 보고 백엔드 서버를 분기하거나 X-Forwarded-For 헤더를 추가하려면 최소 어느 계층을 해석할 수 있는 장비가 필요한가요?",
+      "c": [
+        "L2 스위치 (MAC 주소 기반)",
+        "L3 라우터 (IP 주소 기반)",
+        "L7 리버스 프록시 / 로드밸런서 (HTTP·TLS 해석)"
+      ],
+      "a": 2,
+      "why": "URL 경로와 HTTP 헤더는 L7 응용 계층 데이터이므로, TLS를 종료하고 HTTP 메시지를 파싱할 수 있는 L7 프록시·로드밸런서가 필요합니다."
+    },
+    "related": ["L0-01", "L0-04", "L0-06"]
+  },
+  {
+    "id": "L0-04",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "패킷 구조",
+    "title": "캡슐화와 역캡슐화: 데이터가 봉투에 싸이는 과정",
+    "summary": "HTTP 요청 문자열이 L6 TLS, L4 TCP, L3 IPv4, L2 Ethernet 헤더로 차례대로 감싸져 실제 바이트 프레임이 되는 구조를 필드별로 뜯어봅니다.",
+    "typ": "packet",
+    "simPreset": "web-standard",
+    "refs": "RFC791 RFC9293 RFC8446 RFC9110",
+    "docsKeyword": "Encapsulation / Ethernet frame / IPv4 / TCP header",
+    "nodes": [],
+    "layers": [
+      {
+        "code": "L2",
+        "title": "L2 Ethernet II 헤더 (14 Bytes)",
+        "tone": "slate",
+        "fields": [
+          {"id": "eth_dst", "name": "Dst MAC", "size": "6B", "sample": "02:aa:bb:00:01:01", "ko": "바로 다음 홉(게이트웨이 라우터)의 물리 MAC 주소입니다. 라우터를 지날 때마다 다음 홉 MAC으로 매번 교체됩니다."},
+          {"id": "eth_src", "name": "Src MAC", "size": "6B", "sample": "02:aa:bb:00:01:10", "ko": "현재 링크에서 프레임을 내보낸 장비(클라이언트 PC)의 MAC 주소입니다."},
+          {"id": "eth_type", "name": "EtherType", "size": "2B", "sample": "0x0800 (IPv4)", "ko": "안쪽에 들어 있는 상위 프로토콜 종류를 알립니다. 0x0800은 IPv4, 0x0806은 ARP, 0x86DD는 IPv6입니다."}
+        ]
+      },
+      {
+        "code": "L3",
+        "title": "L3 IPv4 헤더 (20 Bytes)",
+        "tone": "amber",
+        "fields": [
+          {"id": "ip_ver", "name": "Ver / IHL", "size": "1B", "sample": "4 / 20B", "ko": "IP 버전(4)과 헤더 길이(옵션 없을 때 20바이트)를 표시합니다."},
+          {"id": "ip_ttl", "name": "TTL", "size": "1B", "sample": "64 → 63", "ko": "패킷이 무한 루프를 돌지 않도록 제한하는 최대 홉 수입니다. L3 라우터를 지날 때마다 1씩 줄고 0이 되면 폐기됩니다."},
+          {"id": "ip_proto", "name": "Protocol", "size": "1B", "sample": "6 (TCP)", "ko": "IP 페이로드가 어떤 L4 프로토콜인지 알립니다. 1은 ICMP, 6은 TCP, 17은 UDP입니다."},
+          {"id": "ip_src", "name": "Src IP", "size": "4B", "sample": "192.168.1.10", "ko": "출발지 IP 주소입니다. NAT 라우터를 통과하면 공인 IP(198.51.100.25)로 변환됩니다."},
+          {"id": "ip_dst", "name": "Dst IP", "size": "4B", "sample": "203.0.113.10", "ko": "최종 목적지 IP 주소입니다. 방화벽 DNAT을 제외하면 중간 라우터를 지나도 유지됩니다."}
+        ]
+      },
+      {
+        "code": "L4",
+        "title": "L4 TCP 헤더 (20 Bytes)",
+        "tone": "blue",
+        "fields": [
+          {"id": "tcp_sport", "name": "Src Port", "size": "2B", "sample": "51432", "ko": "클라이언트 OS가 임시로 배정한 출발지 포트 번호(Ephemeral Port)입니다."},
+          {"id": "tcp_dport", "name": "Dst Port", "size": "2B", "sample": "443 (HTTPS)", "ko": "목적지 서버에서 요청을 받을 프로세스의 포트 번호입니다."},
+          {"id": "tcp_seq", "name": "Seq / Ack", "size": "8B", "sample": "Seq 1001 · Ack 2001", "ko": "바이트 스트림의 순서 보장과 누락 재전송에 사용하는 시퀀스·확인응답 번호입니다."},
+          {"id": "tcp_flags", "name": "Flags", "size": "1B", "sample": "PSH, ACK", "ko": "연결 시작(SYN), 확인(ACK), 즉시 전달(PSH), 정상 종료(FIN), 강제 거부(RST) 상태를 제어합니다."}
+        ]
+      },
+      {
+        "code": "L6",
+        "title": "L6 TLS 1.3 레코드 (5B 헤더 + 암호화 페이로드)",
+        "tone": "purple",
+        "fields": [
+          {"id": "tls_type", "name": "ContentType / Ver", "size": "3B", "sample": "0x17 · 0x0303", "ko": "0x16은 핸드셰이크, 0x17은 암호화된 애플리케이션 데이터, 0x15는 오류 Alert입니다."},
+          {"id": "tls_cipher", "name": "Encrypted Payload", "size": "가변", "sample": "AEAD 암호문", "ko": "외부 인터넷 구간에서는 HTTP 헤더와 본문이 암호화되어 중간 라우터나 스니퍼가 내용을 읽을 수 없습니다."}
+        ]
+      },
+      {
+        "code": "L7",
+        "title": "L7 HTTP/1.1 페이로드 (복호화 평문)",
+        "tone": "green",
+        "fields": [
+          {"id": "http_line", "name": "Request Line", "size": "가변", "sample": "GET /api/products HTTP/1.1", "ko": "메서드(GET/POST), 요청 경로, HTTP 버전을 명시하는 첫 줄입니다."},
+          {"id": "http_hdr", "name": "Headers", "size": "가변", "sample": "Host: shop.example.test", "ko": "가상 호스트(Host), 인증 토큰(Authorization), 원본 IP(X-Forwarded-For), 콘텐츠 형식 등을 전달합니다."},
+          {"id": "http_body", "name": "Body (JSON/HTML)", "size": "가변", "sample": "{\"qty\": 2}", "ko": "POST/PUT 요청이나 응답의 실제 업무 데이터 본문입니다."}
+        ]
+      }
+    ],
+    "chapter": "애플리케이션이 만든 HTTP 문자열은 그대로 전선에 흐르지 않고, 각 계층이 자신의 배달 정보(헤더)를 앞쪽에 덧씌우는 캡슐화(Encapsulation)를 거쳐 전송됩니다.\n\n#### 동작과 관계\n송신 측에서는 L7 HTTP 본문을 L6 TLS로 암호화하고, L4 TCP 헤더(포트·순서), L3 IPv4 헤더(출발/목적 IP·TTL), L2 Ethernet 헤더(다음 홉 MAC)를 차례로 덧붙여 1개의 이더넷 프레임으로 내보냅니다. 중간의 L2 스위치는 L2 헤더만 보고, L3 라우터는 L2를 벗겨 L3 IP와 TTL을 확인한 뒤 새 L2 헤더로 다시 감싸 보냅니다. 수신 서버에 도착하면 L2→L3→L4→L6→L7 순서로 봉투를 벗겨(역캡슐화) 최종 HTTP 요청을 읽습니다.\n\n#### 핵심 구분\nL2 MAC 주소는 바로 옆 장비까지만 유효해 라우터를 넘을 때마다 바뀌지만, L3 IP 주소는 NAT/DNAT 구간을 제외하면 출발지에서 최종 목적지까지 유지됩니다. 라이브 패킷 시뮬레이터의 DIFF 배지로 이 변화를 홉마다 직접 확인할 수 있습니다.",
+    "related": ["L0-01", "L0-02", "L0-03"]
+  },
+  {
+    "id": "L0-05",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "성능 지표",
+    "title": "대역폭·지연(RTT)·지터·패킷 손실의 구분",
+    "summary": "네트워크가 느릴 때 회선 폭(Bandwidth)이 부족한 것인지, 왕복 시간(RTT)이나 패킷 손실(Loss) 때문인지 4가지 핵심 지표를 구분합니다.",
+    "typ": "graph",
+    "refs": "RFC9293 MDN_HTTP",
+    "docsKeyword": "Bandwidth vs Latency / RTT / Packet Loss / Jitter",
+    "groups": [
+      {"id": "g-perf", "label": "네트워크 품질 4대 지표", "nodes": ["metric_bw", "metric_rtt", "metric_jitter", "metric_loss"], "tone": "blue"},
+      {"id": "g-impact", "label": "사용자 체감 영향", "nodes": ["impact_web", "impact_stream"], "tone": "green"}
+    ],
+    "nodes": ["metric_bw", "metric_rtt", "metric_jitter", "metric_loss", "impact_web", "impact_stream"],
+    "edges": [
+      ["metric_bw", "impact_web", "대용량 파일 전송량 결정"],
+      ["metric_rtt", "impact_web", "핸드셰이크·API 체감 속도 지배"],
+      ["metric_jitter", "impact_stream", "음성·화상 끊김 유발"],
+      ["metric_loss", "impact_web", "TCP 재전송·혼잡 윈도우 급감"],
+      ["metric_loss", "impact_stream", "프레임 드롭·버퍼링"]
+    ],
+    "chapter": "실무에서 '네트워크가 느리다'는 제보를 받았을 때 대역폭과 지연 시간을 구분하지 못하면 회선 증설에 비용을 쓰고도 API 응답 속도가 전혀 빨라지지 않을 수 있습니다.\n\n#### 동작과 관계\n대역폭(Bandwidth, Mbps/Gbps)은 도로의 차선 수처럼 단위 시간당 실어 나를 수 있는 최대 데이터량입니다. 지연 시간(Latency / RTT, ms)은 차 한 대가 목적지까지 갔다가 돌아오는 왕복 시간입니다. 지터(Jitter)는 RTT의 들쭉날쭉한 편차이며, 패킷 손실(Packet Loss, %)은 중간 혼잡이나 물리 오류로 유실된 비율입니다.\n\n#### 핵심 구분\n작은 JSON API 요청은 대역폭이 10Gbps여도 RTT가 150ms이면 TCP·TLS·HTTP 왕복만으로 수백 ms가 걸립니다. 또한 패킷 손실이 단 1~2%만 발생해도 TCP 혼잡 제어가 전송 속도를 급격히 낮추므로 체감 품질이 크게 떨어집니다.",
+    "conceptCheck": {
+      "q": "10Gbps 초고속 회선인데도 미국 리전 API(왕복 180ms)를 호출할 때마다 첫 페이지 로딩이 0.7초 이상 걸리는 가장 주된 원인은 무엇인가요?",
+      "c": [
+        "대역폭(Bandwidth)이 부족해서 JSON 2KB를 다 못 실어 나르기 때문입니다.",
+        "물리적 거리에 따른 높은 RTT 때문에 DNS·TCP·TLS·HTTP 왕복이 누적되기 때문입니다.",
+        "MAC 주소 길이가 6바이트로 제한되어 있기 때문입니다."
+      ],
+      "a": 1,
+      "why": "소용량 API 요청에서는 회선 폭(대역폭)보다 왕복 지연(RTT)과 왕복 횟수(핸드셰이크·Keep-Alive 여부)가 응답 시간을 지배합니다."
+    },
+    "related": ["L0-02", "L0-06", "L0-01"]
+  },
+  {
+    "id": "L0-06",
+    "part": "1. 입문 · 웹 요청의 여정과 계층 모델",
+    "scope": "물리·논리 배치",
+    "title": "홈 LAN·인터넷·클라우드 표준 3-Tier 배치",
+    "summary": "클라이언트 사설망(192.168.1.0/24)에서 인터넷을 거쳐 서비스 데이터센터의 DMZ·앱·DB 망으로 이어지는 계층별 장비 배치와 주소 대역입니다.",
+    "typ": "topology",
+    "simPreset": "web-standard",
+    "refs": "RFC1918 RFC791 RFC9110",
+    "docsKeyword": "RFC 1918 Private Network / DMZ / 3-Tier Architecture",
+    "nodes": [],
+    "layout": [
+      ["홈 LAN · 클라이언트 (192.168.1.0/24)", ["클라이언트 PC (192.168.1.10 · MAC :01:10)", "L2 스위치 (MAC 학습 · 브로드캐스트)", "L3 NAT 라우터 (LAN 192.168.1.1 / WAN 198.51.100.25)"], "client"],
+      ["인터넷 · ISP 구간", ["재귀 DNS 서버 (198.51.100.53 · UDP 53)", "인터넷 백본 라우터 (198.51.100.1 ↔ 203.0.113.1)"], "transit"],
+      ["DMZ · 경계 구간 (203.0.113.10 → 10.10.10.0/24)", ["경계 방화벽 (TCP 443/80 ACL · DNAT)", "L7 리버스 프록시 / LB (10.10.10.10 · TLS 종료)"], "edge"],
+      ["내부 서비스 망 (10.10.20.0/24 · 10.10.30.0/24)", ["API 서버 #1 (10.10.20.11:8080)", "API 서버 #2 (10.10.20.12:8080)", "PostgreSQL DB (10.10.30.20:5432 · 외부 차단)"], "internal"]
+    ],
+    "extra": "클라이언트 사설망과 서버 내부망이 모두 RFC 1918 사설 대역을 쓰지만, 양 끝의 NAT/방화벽과 공인 IP(198.51.100.25 ↔ 203.0.113.10)가 인터넷 경계에서 주소를 번역하고 접근을 통제합니다.",
+    "chapter": "실무 네트워크는 하나의 거대한 평면이 아니라 보안 신뢰 수준과 주소 대역(서브넷)에 따라 여러 구간으로 나뉩니다.\n\n#### 동작과 관계\n사용자 측 홈 LAN(192.168.1.0/24)은 L2 스위치로 단말을 묶고 L3 NAT 라우터로 인터넷과 연결됩니다. 서비스 측 데이터센터는 외부와 직접 맞닿는 DMZ(경계 방화벽과 L7 프록시), 실제 비즈니스 로직을 돌리는 앱 서브넷(10.10.20.0/24), 그리고 외부 접근이 원천 차단된 DB 서브넷(10.10.30.0/24)의 3계층(3-Tier)으로 격리합니다.\n\n#### 핵심 구분\nDB 서버(10.10.30.20)에는 공인 IP를 부여하지 않으며 방화벽에서도 외부 5432 포트를 열지 않습니다. 고객은 오직 공인 VIP(203.0.113.10:443) → 방화벽 → L7 프록시 → API 서버를 경유해서만 간접적으로 데이터를 조회합니다.",
+    "conceptCheck": {
+      "q": "표준 3-Tier 배치에서 PostgreSQL DB(10.10.30.20:5432)를 DMZ가 아니라 내부 프라이빗 서브넷에 두는 가장 핵심적인 이유는 무엇인가요?",
+      "c": [
+        "DB 서버는 IPv4 패킷을 처리할 수 없기 때문입니다.",
+        "인터넷에서 DB 포트로 직접 공격하는 경로를 원천 차단하고, 인증·인가를 거친 API 서버만 내부망으로 접근하게 하기 위함입니다.",
+        "L7 프록시가 SQL 문법을 HTTP보다 빠르게 실행하기 때문입니다."
+      ],
+      "a": 1,
+      "why": "방화벽과 서브넷 격리로 외부 인터넷에서 DB로의 직접 연결을 막고, 오직 인가된 내부 앱 서브넷의 API 서버만 5432 포트에 접근할 수 있게 통제합니다."
+    },
+    "related": ["L0-01", "L0-02", "L0-03"]
+  }
+]

@@ -1,0 +1,332 @@
+{
+  "defaultTopology": "web-standard",
+  "topologies": [
+    {
+      "id": "web-standard",
+      "name": "표준 웹 서비스 경로 (홈 LAN → 인터넷 → 3-Tier)",
+      "shortName": "표준 웹 경로",
+      "summary": "클라이언트 PC에서 출발한 요청이 L2 스위치, L3 NAT 라우터, DNS, 인터넷 라우터, 방화벽, L7 리버스 프록시/LB를 거쳐 API 서버와 DB까지 왕복하는 대표 실무 토폴로지입니다.",
+      "viewBox": [1120, 420],
+      "zones": [
+        {"id": "z-home", "label": "클라이언트 홈 LAN (192.168.1.0/24)", "x": 16, "y": 24, "w": 388, "h": 370, "tone": "blue"},
+        {"id": "z-inet", "label": "인터넷 · ISP 구간", "x": 420, "y": 24, "w": 216, "h": 370, "tone": "slate"},
+        {"id": "z-dc", "label": "서비스 데이터센터 · 3-Tier (203.0.113.10)", "x": 652, "y": 24, "w": 452, "h": 370, "tone": "green"}
+      ],
+      "devices": [
+        {
+          "id": "pc",
+          "name": "클라이언트 PC",
+          "role": "Browser / REST Client",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L6", "L7"],
+          "ip": "192.168.1.10",
+          "mac": "02:aa:bb:00:01:10",
+          "x": 36, "y": 154, "w": 146, "h": 82,
+          "atlasView": "L0-01",
+          "desc": "브라우저 또는 REST 클라이언트가 HTTP/TLS/TCP/IP/Ethernet 패킷을 생성하고 응답을 수신하는 출발지 단말입니다.",
+          "defaults": {
+            "initialTtl": 64,
+            "gatewayIp": "192.168.1.1",
+            "dnsServer": "198.51.100.53",
+            "arpCache": {"192.168.1.1": "02:aa:bb:00:01:01"},
+            "dnsCache": {"shop.example.test": "203.0.113.10"}
+          }
+        },
+        {
+          "id": "sw",
+          "name": "L2 스위치",
+          "role": "MAC 학습 · 프레임 전달",
+          "layer": "L2",
+          "layers": ["L2"],
+          "ip": null,
+          "mac": "02:aa:bb:00:01:ff",
+          "x": 208, "y": 154, "w": 134, "h": 82,
+          "atlasView": "L0-06",
+          "desc": "IP 주소를 보지 않고 이더넷 프레임의 목적지 MAC 주소만 보고 포트로 전달(포워딩)하거나 브로드캐스트를 플러딩하는 2계층 장비입니다.",
+          "defaults": {
+            "macTable": {
+              "02:aa:bb:00:01:10": "Port 1 (PC)",
+              "02:aa:bb:00:01:01": "Port 24 (Router)"
+            },
+            "floodBroadcast": true
+          }
+        },
+        {
+          "id": "nat",
+          "name": "L3 NAT 라우터",
+          "role": "라우팅 · SNAT/NAPT",
+          "layer": "L3",
+          "layers": ["L2", "L3", "L4"],
+          "ip": "192.168.1.1",
+          "wanIp": "198.51.100.25",
+          "mac": "02:aa:bb:00:01:01",
+          "wanMac": "02:cc:dd:00:02:25",
+          "x": 250, "y": 286, "w": 138, "h": 84,
+          "atlasView": "L0-06",
+          "desc": "사설 IP(192.168.1.10)를 공인 IP(198.51.100.25)로 NAPT 변환하고, 매 홉마다 TTL을 1 줄이며 다음 홉 MAC으로 교체합니다.",
+          "defaults": {
+            "natEnabled": true,
+            "arpRespond": true,
+            "natPortBase": 42000,
+            "routes": [
+              {"cidr": "192.168.1.0/24", "nextHop": "direct", "iface": "lan0"},
+              {"cidr": "0.0.0.0/0", "nextHop": "198.51.100.1", "iface": "wan0"}
+            ]
+          }
+        },
+        {
+          "id": "dns",
+          "name": "재귀 DNS 서버",
+          "role": "UDP 53 이름 해석",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L7"],
+          "ip": "198.51.100.53",
+          "mac": "02:cc:dd:00:02:53",
+          "x": 452, "y": 64, "w": 152, "h": 82,
+          "atlasView": "L0-02",
+          "desc": "도메인 이름(shop.example.test)을 A 레코드 IP 주소(203.0.113.10)로 해석해 반환하는 DNS 리졸버입니다.",
+          "defaults": {
+            "records": {
+              "shop.example.test": "203.0.113.10",
+              "api.shop.example.test": "203.0.113.10"
+            },
+            "ttl": 300
+          }
+        },
+        {
+          "id": "inet",
+          "name": "인터넷 라우터",
+          "role": "L3 백본 라우팅 · TTL-1",
+          "layer": "L3",
+          "layers": ["L2", "L3"],
+          "ip": "198.51.100.1",
+          "egressIp": "203.0.113.1",
+          "mac": "02:cc:dd:00:02:01",
+          "egressMac": "02:dd:ee:00:03:01",
+          "x": 452, "y": 220, "w": 152, "h": 82,
+          "atlasView": "L0-06",
+          "desc": "ISP·백본 구간에서 목적지 IP의 최장 접두사(LPM)를 보고 다음 라우터로 패킷을 전달하며, TTL이 0이 되면 ICMP Time Exceeded를 반환합니다.",
+          "defaults": {
+            "routes": [
+              {"cidr": "203.0.113.0/24", "nextHop": "203.0.113.10", "iface": "eth1"},
+              {"cidr": "198.51.100.0/24", "nextHop": "198.51.100.25", "iface": "eth0"}
+            ]
+          }
+        },
+        {
+          "id": "fw",
+          "name": "경계 방화벽",
+          "role": "L3/L4 ACL · DNAT",
+          "layer": "L4",
+          "layers": ["L2", "L3", "L4"],
+          "ip": "203.0.113.10",
+          "dmzIp": "10.10.10.1",
+          "mac": "02:dd:ee:00:03:10",
+          "dmzMac": "02:ee:ff:00:10:01",
+          "x": 672, "y": 154, "w": 134, "h": 82,
+          "atlasView": "L0-01",
+          "desc": "허용된 포트(TCP 443/80)만 통과시키는 상태 기반 방화벽이며, 공인 VIP(203.0.113.10)를 DMZ 프록시(10.10.10.10)로 DNAT합니다.",
+          "defaults": {
+            "allow443": true,
+            "allow80": true,
+            "blockAction": "DROP",
+            "dnatTarget": "10.10.10.10"
+          }
+        },
+        {
+          "id": "proxy",
+          "name": "L7 프록시 / LB",
+          "role": "TLS 종료 · 라우팅 · 헬스",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L6", "L7"],
+          "ip": "10.10.10.10",
+          "mac": "02:ee:ff:00:10:10",
+          "x": 824, "y": 154, "w": 136, "h": 82,
+          "atlasView": "L0-01",
+          "desc": "외부 HTTPS(TLS 1.3)를 종료하고 HTTP 경로와 헬스체크를 평가해 정상 API 서버로 X-Forwarded-For 헤더와 함께 요청을 분산합니다.",
+          "defaults": {
+            "tlsValid": true,
+            "tlsCertCn": "shop.example.test",
+            "internalMtls": false,
+            "lbPolicy": "round-robin",
+            "addXff": true
+          }
+        },
+        {
+          "id": "api1",
+          "name": "API 서버 #1",
+          "role": "HTTP :8080 · 앱 로직",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L7"],
+          "ip": "10.10.20.11",
+          "mac": "02:ee:ff:00:20:11",
+          "x": 976, "y": 64, "w": 116, "h": 76,
+          "atlasView": "L0-01",
+          "desc": "쇼핑몰 REST API와 웹 응답을 처리하는 1번 백엔드 인스턴스입니다. CORS 헤더 정책과 비즈니스 로직을 수행합니다.",
+          "defaults": {
+            "healthy": true,
+            "corsAllowOrigin": "*"
+          }
+        },
+        {
+          "id": "api2",
+          "name": "API 서버 #2",
+          "role": "HTTP :8080 · 예비/분산",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L7"],
+          "ip": "10.10.20.12",
+          "mac": "02:ee:ff:00:20:12",
+          "x": 976, "y": 162, "w": 116, "h": 76,
+          "atlasView": "L0-01",
+          "desc": "L7 로드밸런서 뒤의 2번 백엔드 인스턴스입니다. 1번 서버가 장애일 때 트래픽을 이어받습니다.",
+          "defaults": {
+            "healthy": true,
+            "corsAllowOrigin": "*"
+          }
+        },
+        {
+          "id": "db",
+          "name": "PostgreSQL DB",
+          "role": "TCP :5432 · 데이터 저장",
+          "layer": "L7",
+          "layers": ["L2", "L3", "L4", "L7"],
+          "ip": "10.10.30.20",
+          "mac": "02:ee:ff:00:30:20",
+          "x": 976, "y": 286, "w": 116, "h": 78,
+          "atlasView": "L0-06",
+          "desc": "상품 및 주문 데이터를 보관하는 내부 데이터베이스입니다. 외부에서 직접 접근할 수 없고 API 서버만 TCP 5432로 조회합니다.",
+          "defaults": {
+            "healthy": true
+          }
+        }
+      ],
+      "links": [
+        {"id": "pc-sw", "from": "pc", "to": "sw", "label": "L2 Ethernet"},
+        {"id": "sw-nat", "from": "sw", "to": "nat", "label": "L2 Trunk/LAN"},
+        {"id": "nat-inet", "from": "nat", "to": "inet", "label": "WAN · SNAT"},
+        {"id": "inet-dns", "from": "inet", "to": "dns", "label": "UDP 53"},
+        {"id": "inet-fw", "from": "inet", "to": "fw", "label": "Public :443"},
+        {"id": "fw-proxy", "from": "fw", "to": "proxy", "label": "DMZ DNAT"},
+        {"id": "proxy-api1", "from": "proxy", "to": "api1", "label": "HTTP :8080"},
+        {"id": "proxy-api2", "from": "proxy", "to": "api2", "label": "HTTP :8080"},
+        {"id": "api1-db", "from": "api1", "to": "db", "label": "SQL :5432"},
+        {"id": "api2-db", "from": "api2", "to": "db", "label": "SQL :5432"}
+      ]
+    }
+  ],
+  "faultPresets": [
+    {
+      "id": "normal",
+      "name": "정상 동작 (기본)",
+      "summary": "모든 장비와 규칙이 정상인 표준 웹·API 통신 상태입니다.",
+      "overrides": {},
+      "options": {}
+    },
+    {
+      "id": "dns-nxdomain",
+      "name": "장애 1: DNS 이름 해석 실패 (NXDOMAIN)",
+      "summary": "재귀 DNS 서버에서 shop.example.test A 레코드를 제거해 이름 해석 단계에서 실패합니다.",
+      "overrides": {"dns": {"records": {}}},
+      "options": {"useDnsCache": false}
+    },
+    {
+      "id": "fw-block-443",
+      "name": "장애 2: 방화벽 TCP 443 차단 (DROP 타임아웃)",
+      "summary": "경계 방화벽이 인바운드 TCP 443을 DROP하여 TCP SYN이 응답 없이 타임아웃됩니다. 방화벽에서 REJECT로 바꾸면 RST 차이도 비교할 수 있습니다.",
+      "overrides": {"fw": {"allow443": false, "blockAction": "DROP"}},
+      "options": {"useKeepAlive": false, "https": true}
+    },
+    {
+      "id": "ttl-exceeded",
+      "name": "장애 3: IP TTL=1 초과 (ICMP Time Exceeded)",
+      "summary": "클라이언트 초기 IP TTL을 1로 설정해 첫 L3 라우터에서 TTL이 0이 되어 폐기되고 ICMP Type 11 오류를 받습니다.",
+      "overrides": {"pc": {"initialTtl": 1}},
+      "options": {"useArpCache": true, "useDnsCache": true}
+    },
+    {
+      "id": "backend-down",
+      "name": "장애 4: 백엔드 API 전부 다운 (HTTP 503)",
+      "summary": "L7 프록시 뒤의 API #1·#2가 모두 비정상 상태여서 프록시가 503 Service Unavailable을 반환합니다.",
+      "overrides": {"api1": {"healthy": false}, "api2": {"healthy": false}},
+      "options": {"useArpCache": true, "useDnsCache": true}
+    },
+    {
+      "id": "tls-expired",
+      "name": "장애 5: TLS 인증서 만료 (Handshake Alert)",
+      "summary": "L7 프록시의 TLS 인증서가 만료되어 TLS 1.3 핸드셰이크 도중 certificate_expired Alert로 연결이 중단됩니다.",
+      "overrides": {"proxy": {"tlsValid": false}},
+      "options": {"useArpCache": true, "useDnsCache": true, "https": true}
+    },
+    {
+      "id": "cors-block",
+      "name": "장애 6: 브라우저 CORS 정책 차단",
+      "summary": "다른 출처(https://app.other.test)의 요청에 서버가 Access-Control-Allow-Origin 헤더를 내려 주지 않아 브라우저가 L7에서 응답을 차단합니다.",
+      "overrides": {"api1": {"corsAllowOrigin": ""}, "api2": {"corsAllowOrigin": ""}},
+      "options": {"useArpCache": true, "useDnsCache": true, "tab": "rest", "method": "POST", "path": "/api/orders", "origin": "https://app.other.test"}
+    },
+    {
+      "id": "arp-miss",
+      "name": "장애 7: 게이트웨이 ARP 무응답 (L2 단절)",
+      "summary": "ARP 캐시가 비어 있고 게이트웨이가 ARP 요청에 응답하지 않아 이더넷 프레임 자체를 완성하지 못합니다.",
+      "overrides": {"nat": {"arpRespond": false}},
+      "options": {"useArpCache": false}
+    }
+  ],
+  "requestPresets": [
+    {
+      "id": "web-products",
+      "label": "브라우저: 쇼핑몰 상품 페이지",
+      "tab": "browser",
+      "url": "https://shop.example.test/products",
+      "method": "GET",
+      "headers": "Accept: text/html, application/json\nUser-Agent: AtlasBrowser/1.0",
+      "body": ""
+    },
+    {
+      "id": "web-redirect",
+      "label": "브라우저: 구 주소 리다이렉트 (301 → 200)",
+      "tab": "browser",
+      "url": "https://shop.example.test/old-shop",
+      "method": "GET",
+      "headers": "Accept: text/html\nUser-Agent: AtlasBrowser/1.0",
+      "body": ""
+    },
+    {
+      "id": "rest-get-products",
+      "label": "REST: GET /api/products (DB 조회)",
+      "tab": "rest",
+      "url": "https://shop.example.test/api/products",
+      "method": "GET",
+      "headers": "Accept: application/json",
+      "body": ""
+    },
+    {
+      "id": "rest-post-order",
+      "label": "REST: POST /api/orders (주문 생성 201)",
+      "tab": "rest",
+      "url": "https://shop.example.test/api/orders",
+      "method": "POST",
+      "headers": "Content-Type: application/json\nAuthorization: Bearer demo-token-2026",
+      "body": "{\"productId\":\"k8s-book\",\"qty\":2}"
+    },
+    {
+      "id": "rest-auth-401",
+      "label": "REST: GET /api/auth/me (토큰 누락 401)",
+      "tab": "rest",
+      "url": "https://shop.example.test/api/auth/me",
+      "method": "GET",
+      "headers": "Accept: application/json",
+      "body": ""
+    },
+    {
+      "id": "rest-live-sample",
+      "label": "실제 외부 API: JSONPlaceholder 호출 (Live fetch)",
+      "tab": "rest",
+      "url": "https://jsonplaceholder.typicode.com/todos/1",
+      "method": "GET",
+      "headers": "Accept: application/json",
+      "body": "",
+      "liveFetch": true
+    }
+  ]
+}

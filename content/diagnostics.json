@@ -1,0 +1,62 @@
+{
+  "tables": [
+    {
+      "title": "네트워크 진단 핵심 명령 비교 (dig · curl · ss · ip · tcpdump)",
+      "cols": ["명령", "확인 계층", "언제 쓰나요?", "핵심 단서"],
+      "rows": [
+        ["dig +noall +answer <도메인>", "L7 (DNS)", "도메인이 IP로 안 풀릴 때", "A/CNAME 레코드, TTL, NXDOMAIN/SERVFAIL"],
+        ["ip addr / ip route / ip neigh", "L2 · L3", "내 IP·게이트웨이·ARP 확인", "기본 경로(default via), 게이트웨이 MAC REACHABLE"],
+        ["ping / traceroute", "L3 (ICMP)", "경로 단절 위치·RTT·TTL 확인", "어느 홉에서 멈추는지, Time Exceeded, 손실률"],
+        ["ss -lntp / nc -zv <IP> <포트>", "L4 (TCP)", "포트 수신 여부·방화벽 차단 구분", "LISTEN 주소(127.0.0.1 vs 0.0.0.0), refused vs timed out"],
+        ["openssl s_client -connect -servername", "L6 (TLS)", "HTTPS 인증서 만료·SNI 오류 진단", "Verify return code, CN/SAN, 만료일(notAfter)"],
+        ["curl -v -w ... https://...", "L4~L7", "DNS·TCP·TLS·HTTP 전체 시간 분해", "HTTP 상태코드, 응답 헤더, TTFB 지연 구간"],
+        ["sudo tcpdump -e -nn 'port 443'", "L2~L7", "실제 회선 패킷 송수신 확정", "SYN만 나가고 무응답(DROP) vs RST 즉시 반환"]
+      ]
+    },
+    {
+      "title": "증상별 장애 계층 좁히기 (실무 체크리스트)",
+      "cols": ["관측된 증상", "가능한 원인 계층", "첫 확인 단계"],
+      "rows": [
+        ["Could not resolve host / NXDOMAIN", "DNS (UDP 53 / resolv.conf)", "dig로 A 레코드와 질의 대상 DNS IP 확인"],
+        ["Connection timed out (긴 대기 후 실패)", "L3 경로 단절 또는 방화벽 DROP", "traceroute로 홉 확인, tcpdump로 SYN 응답 유무 확인"],
+        ["Connection refused (즉시 실패)", "목적지 포트 미수신 또는 방화벽 REJECT(RST)", "대상 호스트에서 ss -lntp로 포트와 바인드 주소 확인"],
+        ["x509 certificate expired / unknown CA", "L6 TLS 인증서·SNI·체인 누락", "openssl s_client -servername으로 인증서 체인과 만료일 확인"],
+        ["HTTP 502 Bad Gateway / 503 Unavailable", "L7 프록시 뒤 업스트림 API 장애", "프록시 헬스체크·업스트림 API 포트 및 로그 확인"],
+        ["브라우저 콘솔 CORS blocked (curl은 성공)", "L7 브라우저 출처 정책 / Preflight", "서버의 Access-Control-Allow-Origin 및 OPTIONS 응답 헤더 확인"]
+      ]
+    }
+  ],
+  "mixedDrills": [
+    {
+      "q": "증상: curl https://shop.example.test 는 200 OK로 성공하는데, 브라우저에서 https://app.other.test 페이지가 fetch('https://shop.example.test/api/orders')를 호출하면 실패합니다. 가장 유력한 원인은?",
+      "c": [
+        "L2 스위치 MAC 테이블이 가득 찼습니다.",
+        "서버 응답에 Access-Control-Allow-Origin 허용 헤더가 빠져 브라우저가 L7 CORS 정책으로 응답을 차단했습니다.",
+        "DNS A 레코드가 삭제되었습니다."
+      ],
+      "a": 1,
+      "why": "curl은 CORS를 강제하지 않으므로 성공하지만, 브라우저는 교차 출처 요청에 서버의 CORS 허용 헤더가 없으면 JavaScript 접근을 차단합니다."
+    },
+    {
+      "q": "증상: nc -zv 203.0.113.10 443 실행 시 1초도 안 되어 즉시 'Connection refused'가 출력되었습니다. 가장 정확한 해석은?",
+      "c": [
+        "중간 방화벽이 패킷을 조용히 DROP하여 타임아웃이 났습니다.",
+        "패킷이 목적지(또는 REJECT 방화벽)까지 도달했고, 상대가 TCP RST 패킷을 즉시 돌려보냈습니다.",
+        "DNS 이름 해석이 실패했습니다."
+      ],
+      "a": 1,
+      "why": "Connection refused는 TCP SYN에 대해 상대가 즉시 TCP RST로 거절 응답을 보냈다는 뜻이며, 조용한 방화벽 DROP은 긴 대기 후 Connection timed out이 됩니다."
+    },
+    {
+      "q": "증상: 클라이언트 PC에서 인터넷 웹 서버로 패킷이 나갈 때 라우터를 3대 거쳤습니다. 출발 시 IPv4 TTL이 64였다면 목적지 서버 도착 시 TTL은 얼마인가요?",
+      "c": [
+        "64 (IP 헤더는 끝까지 변하지 않음)",
+        "61 (L3 라우터를 1대 지날 때마다 TTL이 1씩 감소)",
+        "67 (홉마다 1씩 증가)"
+      ],
+      "a": 1,
+      "why": "L3 라우터는 패킷을 포워딩할 때마다 무한 루프 방지를 위해 IPv4 TTL을 1씩 줄이고 헤더 체크섬을 다시 계산합니다."
+    }
+  ],
+  "cheatsheet": "# 1. DNS 이름 해석 확인\ndig +noall +answer shop.example.test A\ndig @8.8.8.8 shop.example.test +trace\n\n# 2. L2/L3 인터페이스·라우팅·ARP 테이블 (Linux)\nip -br addr\nip route show\nip neigh show\n\n# 3. 포트 수신 상태 및 TCP 연결 확인\nss -lntp                      # Linux 수신 TCP 소켓\nnc -zv -w 3 203.0.113.10 443  # TCP 3-Way 연결 테스트\n\n# 4. TLS 인증서 및 SNI 검증\nopenssl s_client -connect 203.0.113.10:443 -servername shop.example.test </dev/null\n\n# 5. HTTP 전체 구간별 지연 시간 측정\ncurl -sS -o /dev/null -w \"dns=%{time_namelookup}s tcp=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s\\n\" https://shop.example.test/api/products\n\n# 6. 실제 패킷 캡처 (L2 MAC 포함)\nsudo tcpdump -i any -e -nn 'host 203.0.113.10 and port 443'"
+}

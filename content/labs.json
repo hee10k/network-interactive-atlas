@@ -1,0 +1,86 @@
+[
+  {
+    "view": "L0-01",
+    "env": "로컬 CLI",
+    "title": "curl -v와 dig로 웹 요청의 DNS·TLS·HTTP 단계 직접 관측하기",
+    "start": "macOS 또는 Linux 터미널이 열려 있고 인터넷에 연결되어 있습니다.",
+    "task": "dig로 도메인의 A 레코드 IP를 먼저 조회한 뒤, curl -v -w 명령으로 DNS 조회·TCP 연결·TLS 핸드셰이크·TTFB 소요 시간을 단계별로 분리해 출력하세요.",
+    "success": "dig 출력에 A 레코드 IP와 TTL이 표시되고, curl 출력에서 DNS/TCP/TLS/HTTP 단계별 시간과 응답 상태코드(200)가 구분되어 보입니다.",
+    "commands": "# 1. 도메인 이름 해석(DNS A 레코드 및 TTL) 확인\ndig +noall +answer example.com A\n\n# 2. TCP 연결, TLS 핸드셰이크, HTTP 요청/응답 헤더와 단계별 시간 측정\ncurl -sS -o /dev/null -v \\\n  -w \"dns=%{time_namelookup}s tcp=%{time_connect}s tls=%{time_appconnect}s ttfb=%{time_starttransfer}s total=%{time_total}s\\n\" \\\n  https://example.com",
+    "answer": "dig는 UDP 53 이름 해석만 단독으로 검증하고, curl -v -w는 TCP/TLS/HTTP 전체 경로와 구간별 지연 시간을 한 번에 분해해 보여 줍니다. 어느 구간의 시간이 튀는지 보면 장애 계층을 즉시 좁힐 수 있습니다.",
+    "docs": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview",
+    "next": ["L0-04"],
+    "quiz": {
+      "question": "curl -w 출력에서 time_namelookup=0.01s, time_connect=0.04s, time_appconnect=0.08s인데 time_starttransfer(TTFB)만 4.20s로 매우 길다면 가장 유력한 병목 위치는 어디인가요?",
+      "choices": [
+        "DNS 서버 장애로 이름 해석이 지연되고 있습니다.",
+        "네트워크 TCP·TLS 연결은 80ms 만에 끝났으므로, 백엔드 API 서버 처리 또는 DB 쿼리가 느린 상태입니다.",
+        "클라이언트 L2 스위치의 MAC 테이블이 손상되었습니다."
+      ],
+      "answer": 1,
+      "why": "DNS(10ms), TCP(40ms), TLS(80ms)까지 모두 빠르게 완료되었고 HTTP 요청 전송 후 서버의 첫 응답 바이트(TTFB)만 4초 넘게 걸렸으므로 앱·DB 내부 지연이 핵심 원인입니다."
+    },
+    "sim": {
+      "prompt": "웹 접속 장애 원인을 좁히기 위해 아래 증상에 맞는 첫 진단 명령을 고르세요.",
+      "broken": "증상: curl https://shop.example.test 실행 시\ncurl: (6) Could not resolve host: shop.example.test",
+      "fields": [
+        {
+          "label": "1) 가장 먼저 점검해야 할 계층",
+          "options": ["L2 스위치 STP 상태", "DNS 이름 해석 및 /etc/resolv.conf", "PostgreSQL 인덱스 스캔"],
+          "correct": "DNS 이름 해석 및 /etc/resolv.conf"
+        },
+        {
+          "label": "2) 원인을 확인하는 대표 명령",
+          "options": ["dig shop.example.test A && cat /etc/resolv.conf", "chmod 644 index.html", "df -h"],
+          "correct": "dig shop.example.test A && cat /etc/resolv.conf"
+        }
+      ],
+      "outputs": {
+        "ok": "; <<>> DiG <<>> shop.example.test A\n;; status: NXDOMAIN -> DNS 서버에 A 레코드 누락 확인! (라이브 시뮬레이터 장애 1과 동일)",
+        "bad": "오류 코드 (6) Could not resolve host는 TCP 연결 전 DNS 이름 해석 단계에서 실패했다는 뜻입니다. DNS와 /etc/resolv.conf를 먼저 확인하세요."
+      }
+    }
+  },
+  {
+    "view": "L0-04",
+    "env": "로컬 CLI",
+    "title": "tcpdump(또는 라이브 시뮬레이터)로 L2·L3·L4 캡슐화 헤더 확인하기",
+    "start": "이더넷 헤더(MAC), IPv4 헤더(IP·TTL), TCP 헤더(포트·Flags)가 한 프레임 안에 계층별로 쌓여 있습니다.",
+    "task": "로컬 환경에서 tcpdump -e -nn -c 5(권한이 없으면 라이브 패킷 시뮬레이터)로 한 프레임 안의 L2 MAC, L3 IP/TTL, L4 TCP 포트를 나란히 확인하세요.",
+    "success": "한 패킷 출력에서 L2 MAC 주소 쌍, L3 IP 주소 쌍과 TTL, L4 포트 번호와 TCP 플래그([S], [S.], [P.])를 구분해 읽을 수 있습니다.",
+    "commands": "# macOS / Linux에서 L2 MAC(-e), 숫자 주소(-nn), 상위 5패킷만 캡처\nsudo tcpdump -i any -e -nn -c 5 'tcp port 443'\n\n# 권한 없이 즉시 실습하려면 상단 '라이브 패킷 시뮬레이터' 탭에서\n# '요청 보내기' 후 하단 Hex/Diff 인스펙터에서 L2·L3·L4 바이트를 직접 클릭해 보세요.",
+    "answer": "tcpdump의 -e 옵션은 L2 이더넷 헤더(MAC·EtherType)를 함께 출력하고, -nn 옵션은 IP와 포트 번호를 이름 대신 원래 숫자로 표시해 캡슐화 구조를 정확히 보게 해 줍니다.",
+    "docs": "https://datatracker.ietf.org/doc/html/rfc791",
+    "next": ["L0-01"],
+    "quiz": {
+      "question": "클라이언트 PC(192.168.1.10)가 인터넷 웹 서버(203.0.113.10)로 패킷을 보낼 때, PC에서 나가는 이더넷 프레임의 Dst MAC과 Dst IP에는 각각 무엇이 들어가나요?",
+      "choices": [
+        "Dst MAC = 웹 서버 MAC, Dst IP = 웹 서버 IP(203.0.113.10)",
+        "Dst MAC = 같은 LAN 기본 게이트웨이 라우터 MAC(02:aa:bb:00:01:01), Dst IP = 웹 서버 IP(203.0.113.10)",
+        "Dst MAC = 웹 서버 MAC, Dst IP = 게이트웨이 IP(192.168.1.1)"
+      ],
+      "answer": 1,
+      "why": "L2 MAC 주소는 바로 다음 홉(기본 게이트웨이 라우터)을 가리키고, L3 IP 주소는 최종 목적지(웹 서버)를 가리킵니다."
+    },
+    "sim": {
+      "prompt": "홈 LAN의 PC(192.168.1.10)가 L3 NAT 라우터(192.168.1.1 / WAN 198.51.100.25)를 통과해 외부 서버(203.0.113.10)로 패킷을 보낼 때 라우터 통과 직후 바뀌는 값을 맞추세요.",
+      "broken": "입력 프레임(PC → 라우터): Src MAC=02:aa:bb:00:01:10, Dst MAC=02:aa:bb:00:01:01\nIPv4: Src IP=192.168.1.10, Dst IP=203.0.113.10, TTL=64",
+      "fields": [
+        {
+          "label": "1) 라우터 WAN 출구에서의 IPv4 TTL 값",
+          "options": ["64 (변하지 않음)", "63 (라우터 통과 시 1 감소)", "128 (2배 증가)"],
+          "correct": "63 (라우터 통과 시 1 감소)"
+        },
+        {
+          "label": "2) SNAT 통과 후 IPv4 Src IP 값",
+          "options": ["192.168.1.10 유지", "198.51.100.25 (라우터 WAN 공인 IP로 변환)", "203.0.113.10"],
+          "correct": "198.51.100.25 (라우터 WAN 공인 IP로 변환)"
+        }
+      ],
+      "outputs": {
+        "ok": "정확합니다! L3 NAT 라우터를 지나면 L2 MAC 쌍이 WAN 링크용으로 교체되고, TTL은 64→63으로 1 줄며, Src IP는 192.168.1.10→198.51.100.25로 SNAT 변환됩니다.",
+        "bad": "L3 NAT 라우터는 매 홉마다 TTL을 1 줄이고(64→63), 사설 출발지 IP(192.168.1.10)를 공인 WAN IP(198.51.100.25)로 변환해 인터넷으로 내보냅니다."
+      }
+    }
+  }
+]

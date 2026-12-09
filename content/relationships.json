@@ -1,0 +1,42 @@
+{
+  "records": {
+    "L0-01": [
+      {"source": "browser", "target": "l2_switch", "label": "Ethernet frame [L2]", "labelKo": "이더넷 프레임 송신", "kind": "데이터 경로", "kindCode": "D", "explanation": "클라이언트 PC가 게이트웨이 MAC(02:aa:bb:00:01:01)을 목적지로 적은 L2 이더넷 프레임을 LAN 케이블로 L2 스위치에 전달합니다."},
+      {"source": "l2_switch", "target": "nat_router", "label": "Forward to GW MAC [L2]", "labelKo": "MAC 기반 게이트웨이 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L2 스위치가 MAC 주소 테이블에서 게이트웨이 포트(Port 24)를 찾아 프레임 헤더를 바꾸지 않고 그대로 L3 NAT 라우터로 전달합니다."},
+      {"source": "nat_router", "target": "isp_router", "label": "SNAT 198.51.100.25 [L3]", "labelKo": "SNAT 변환 후 WAN 전송", "kind": "데이터 경로", "kindCode": "D", "explanation": "L3 NAT 라우터가 사설 IP(192.168.1.10)를 공인 IP(198.51.100.25)로 변환하고 TTL을 1 줄여 ISP 인터넷 라우터로 보냅니다."},
+      {"source": "isp_router", "target": "recursive_dns", "label": "DNS query UDP :53 [L7]", "labelKo": "DNS 이름 해석 질의", "kind": "관측·조회", "kindCode": "O", "explanation": "HTTPS 연결에 앞서 shop.example.test의 IP 주소(203.0.113.10)를 얻기 위해 재귀 DNS 서버의 UDP 53 포트로 질의를 보냅니다."},
+      {"source": "isp_router", "target": "edge_fw", "label": "HTTPS TCP :443 [L4/L6]", "labelKo": "공인 VIP :443 HTTPS 진입", "kind": "데이터 경로", "kindCode": "D", "explanation": "DNS로 알아낸 공인 IP 203.0.113.10의 TCP 443 포트로 TCP 핸드셰이크, TLS 암호화 협상, HTTPS 요청 패킷이 도달합니다."},
+      {"source": "edge_fw", "target": "l7_proxy", "label": "ACL allow + DNAT [L4]", "labelKo": "방화벽 허용 및 DMZ DNAT", "kind": "보안·변환", "kindCode": "S", "explanation": "경계 방화벽이 TCP 443 허용 규칙을 통과시킨 뒤 목적지 IP를 공인 VIP에서 DMZ L7 프록시(10.10.10.10)로 DNAT 변환해 넘깁니다."},
+      {"source": "l7_proxy", "target": "api_server", "label": "TLS term -> HTTP :8080 [L7]", "labelKo": "TLS 종료 후 API 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 외부 TLS를 종료해 HTTP 경로를 확인하고 X-Forwarded-For 헤더를 붙여 정상 백엔드 API 서버(:8080)로 전달합니다."},
+      {"source": "api_server", "target": "pg_db", "label": "SQL query TCP :5432 [L7]", "labelKo": "내부망 DB SQL 조회", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 외부에서 차단된 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)에 SQL 쿼리를 보내 상품·주문 데이터를 읽고 씁니다."}
+    ],
+    "L0-02": [
+      {"source": "0", "target": "1", "label": "ARP Request/Reply: GW MAC 조회", "labelKo": "게이트웨이 ARP 조회", "kind": "제어·준비", "kindCode": "C", "explanation": "PC가 기본 게이트웨이(192.168.1.1)의 MAC 주소를 모르면 L2 브로드캐스트로 ARP Request를 보내고 게이트웨이의 MAC을 응답받아 캐시합니다."},
+      {"source": "0", "target": "2", "label": "DNS Query: shop.example.test → 203.0.113.10", "labelKo": "DNS 도메인 이름 해석", "kind": "관측·조회", "kindCode": "O", "explanation": "PC가 재귀 DNS(198.51.100.53:53)에 shop.example.test의 A 레코드를 질의해 공인 IP 203.0.113.10을 확보합니다."},
+      {"source": "0", "target": "3", "label": "TCP SYN → SYN-ACK → ACK (3-Way)", "labelKo": "TCP 3-Way Handshake", "kind": "제어·준비", "kindCode": "C", "explanation": "클라이언트와 L7 프록시가 SYN, SYN-ACK, ACK 3번의 패킷을 주고받아 초기 시퀀스 번호를 맞추고 TCP 연결을 확립합니다."},
+      {"source": "0", "target": "3", "label": "TLS 1.3 Handshake (SNI · 인증서 검증)", "labelKo": "TLS 1.3 암호 채널 수립", "kind": "보안·변환", "kindCode": "S", "explanation": "ClientHello의 SNI로 접속 도메인을 알리고, 서버 인증서 유효성을 검증한 뒤 대칭 세션 키를 합의해 암호 통신 준비를 마칩니다."},
+      {"source": "0", "target": "3", "label": "HTTPS GET /api/products (암호화 전송)", "labelKo": "암호화 HTTPS 요청 전송", "kind": "데이터 경로", "kindCode": "D", "explanation": "브라우저가 GET /api/products HTTP/1.1 요청을 TLS Application Data 레코드로 암호화해 L7 프록시로 전송합니다."},
+      {"source": "3", "target": "4", "label": "TLS 종료 후 HTTP GET + X-Forwarded-For", "labelKo": "프록시 → API 내부 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 TLS를 복호화해 HTTP 경로를 해석하고, 원본 클라이언트 IP를 X-Forwarded-For 헤더에 추가해 내부 API 서버로 넘깁니다."},
+      {"source": "4", "target": "5", "label": "SQL SELECT products (:5432)", "labelKo": "API → DB SQL 질의", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 상품 목록을 조회하기 위해 내부 DB 서브넷의 PostgreSQL(10.10.30.20:5432)로 SQL 요청을 보냅니다."},
+      {"source": "5", "target": "4", "label": "SQL 결과 행 반환", "labelKo": "DB 조회 결과 반환", "kind": "데이터 경로", "kindCode": "D", "explanation": "PostgreSQL이 조회한 상품 데이터 행을 API 서버의 TCP 연결로 반환합니다."},
+      {"source": "4", "target": "3", "label": "HTTP 200 OK (JSON 응답)", "labelKo": "API → 프록시 200 OK", "kind": "데이터 경로", "kindCode": "D", "explanation": "API 서버가 JSON 본문과 Content-Type, CORS 헤더를 포함한 HTTP 200 OK 응답을 L7 프록시로 돌려보냅니다."},
+      {"source": "3", "target": "0", "label": "TLS 재암호화 후 브라우저로 200 OK 전달", "labelKo": "프록시 → 클라이언트 HTTPS 응답", "kind": "데이터 경로", "kindCode": "D", "explanation": "L7 프록시가 HTTP 200 OK 응답을 클라이언트와의 TLS 세션 키로 암호화해 전송하고, 브라우저가 복호화해 화면에 표시합니다."}
+    ],
+    "L0-03": [
+      {"source": "layer_app", "target": "proto_app", "label": "HTTP·DNS·TLS · L7 프록시", "labelKo": "응용 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "응용 계층은 HTTP·DNS·TLS 프로토콜과 L7 리버스 프록시·CDN·브라우저로 구체화되며 curl·dig·openssl로 진단합니다."},
+      {"source": "layer_app", "target": "layer_trans", "label": "소켓으로 페이로드 전달", "labelKo": "응용 → 전송 소켓 전달", "kind": "데이터 경로", "kindCode": "D", "explanation": "응용 프로그램이 생성한 바이트 스트림이나 데이터그램을 OS 소켓 인터페이스를 통해 L4 전송 계층으로 넘깁니다."},
+      {"source": "layer_trans", "target": "proto_trans", "label": "TCP·UDP·포트 · L4 방화벽/LB", "labelKo": "전송 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "전송 계층은 TCP·UDP와 포트 번호, L4 방화벽·로드밸런서로 구현되며 ss·nc 도구로 포트와 소켓 상태를 확인합니다."},
+      {"source": "layer_trans", "target": "layer_net", "label": "세그먼트 캡슐화", "labelKo": "전송 → 네트워크 캡슐화", "kind": "데이터 경로", "kindCode": "D", "explanation": "포트와 시퀀스 정보가 붙은 TCP 세그먼트(또는 UDP 데이터그램)를 L3 네트워크 계층으로 내려 IP 헤더를 붙입니다."},
+      {"source": "layer_net", "target": "proto_net", "label": "IPv4/IPv6·ICMP · L3 라우터", "labelKo": "네트워크 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "네트워크 계층은 IPv4/IPv6 주소 체계, ICMP 오류·진단, L3 라우터와 NAT로 구현되며 ip route·ping·traceroute로 점검합니다."},
+      {"source": "layer_net", "target": "layer_link", "label": "패킷 캡슐화", "labelKo": "네트워크 → 링크 캡슐화", "kind": "데이터 경로", "kindCode": "D", "explanation": "IP 헤더가 붙은 L3 패킷을 L2 링크 계층으로 내려 다음 홉 MAC 주소가 적힌 이더넷 프레임으로 감쌉니다."},
+      {"source": "layer_link", "target": "proto_link", "label": "Ethernet·MAC·ARP · L2 스위치", "labelKo": "링크 계층 대표 구현", "kind": "논리·구성", "kindCode": "L", "explanation": "링크 계층은 이더넷 프레임, MAC 주소, ARP, VLAN과 L2 스위치로 동작하며 ip link·ip neigh·ethtool로 확인합니다."}
+    ],
+    "L0-05": [
+      {"source": "metric_bw", "target": "impact_web", "label": "대용량 파일 전송량 결정", "labelKo": "대역폭 → 대용량 전송 속도", "kind": "논리·구성", "kindCode": "L", "explanation": "이미지·영상·JS 번들처럼 전송 크기가 큰 응답은 회선 대역폭이 넓을수록 빠르게 내려받습니다."},
+      {"source": "metric_rtt", "target": "impact_web", "label": "핸드셰이크·API 체감 속도 지배", "labelKo": "RTT → API 첫 응답 지연", "kind": "논리·구성", "kindCode": "L", "explanation": "소용량 REST API와 웹 첫 화면은 대역폭보다 왕복 지연(RTT)과 DNS·TCP·TLS 왕복 횟수가 응답 시간을 좌우합니다."},
+      {"source": "metric_jitter", "target": "impact_stream", "label": "음성·화상 끊김 유발", "labelKo": "지터 → 실시간 품질 저하", "kind": "논리·구성", "kindCode": "L", "explanation": "지연 편차(지터)가 커지면 실시간 음성·영상 재생 버퍼가 고갈되거나 넘쳐 끊김과 왜곡이 발생합니다."},
+      {"source": "metric_loss", "target": "impact_web", "label": "TCP 재전송·혼잡 윈도우 급감", "labelKo": "손실 → TCP 속도 급락", "kind": "논리·구성", "kindCode": "L", "explanation": "패킷 손실이 일어나면 TCP가 손실 패킷을 재전송하고 혼잡 윈도우를 크게 줄여 웹·API 체감 속도가 급격히 느려집니다."},
+      {"source": "metric_loss", "target": "impact_stream", "label": "프레임 드롭·버퍼링", "labelKo": "손실 → 미디어 프레임 유실", "kind": "논리·구성", "kindCode": "L", "explanation": "UDP 기반 실시간 스트리밍에서 패킷이 유실되면 재전송 없이 화면 깨짐이나 음성 누락이 즉시 나타납니다."}
+    ]
+  }
+}

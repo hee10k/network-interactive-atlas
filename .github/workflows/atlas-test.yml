@@ -1,0 +1,28 @@
+name: Network Atlas Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate content and build index.html
+        run: |
+          python3 scripts/validate.py
+          python3 scripts/build.py
+          python3 -m unittest tests/test_schema.py
+      - name: Install Playwright Chromium
+        run: |
+          python3 -m pip install --upgrade pip playwright==1.51.0
+          python3 -m playwright install chromium --with-deps
+      - name: Run packet codec and Playwright E2E suites
+        run: |
+          python3 tests/test_packet_codec.py
+          python3 tests/test_atlas_e2e.py

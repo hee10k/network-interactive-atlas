@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Network Atlas · 네트워크 아키텍처 &amp; 라이브 패킷 지도</title>
+  <style>/*STYLE*/</style>
+</head>
+<body>
+  <a href="#main-anchor" class="skip-link visually-hidden">본문으로 건너뛰기</a>
+  <header class="topbar">
+    <div class="topbar-main">
+      <button id="menu" type="button" aria-label="탐색 메뉴 열기 또는 닫기" aria-controls="sidebar" aria-expanded="true">☰</button>
+      <div class="brand">
+        <span class="logo" aria-hidden="true">⬡</span>
+        <div>
+          <strong>Network Atlas</strong>
+          <small>네트워크 아키텍처 &amp; 라이브 패킷 지도</small>
+        </div>
+      </div>
+      <div class="mode-switch" role="tablist" aria-label="화면 모드 전환">
+        <button id="mode-atlas" type="button" role="tab" aria-selected="true" aria-controls="atlas-view" class="active">아틀라스 지도</button>
+        <button id="mode-sim" type="button" role="tab" aria-selected="false" aria-controls="sim-view">라이브 패킷 시뮬레이터</button>
+      </div>
+      <div class="header-spacer"></div>
+      <div class="topbar-actions">
+        <button id="diag-open" type="button" title="트러블슈팅 진단 표 및 치트시트">진단 표</button>
+        <button id="search-open" type="button" class="search-button" aria-label="통합 검색 (단축키 슬래시)"><span aria-hidden="true">⌕</span> <span>통합 검색</span><kbd aria-hidden="true">/</kbd></button>
+        <button id="theme" type="button" aria-label="다크 모드 전환" aria-pressed="false" title="다크 모드 전환"><span aria-hidden="true">◐</span></button>
+        <button id="help" type="button" aria-label="사용 안내" title="사용 안내"><span aria-hidden="true">?</span></button>
+      </div>
+    </div>
+  </header>
+
+  <div id="main-anchor" tabindex="-1"></div>
+
+  <!-- Mode 1: Interactive Network Atlas (default landing view) -->
+  <div id="atlas-view" class="shell" role="tabpanel" aria-labelledby="mode-atlas">
+    <div id="mobile-scrim" class="mobile-scrim" hidden aria-hidden="true"></div>
+    <aside id="sidebar" aria-label="도식 목록 탐색">
+      <div class="sidebar-top">
+        <div class="eyebrow">EXPLORE</div>
+        <div class="side-title">네트워크 탐색 <span id="progress" aria-live="off"></span></div>
+        <div class="filter-group" role="group" aria-label="목록 필터">
+          <button type="button" data-nav-filter="all" class="active" aria-pressed="true">전체 도식</button>
+          <button type="button" data-nav-filter="lab" aria-pressed="false">실습 포함</button>
+        </div>
+      </div>
+      <nav id="nav" aria-label="다이어그램 목록"></nav>
+      <div class="side-footer">
+        <button id="bookmarks" type="button">☆ 북마크</button>
+        <button id="lab-reset" type="button" title="실습 완료 기록 초기화">실습 초기화</button>
+      </div>
+    </aside>
+
+    <main id="main">
+      <div class="crumbbar">
+        <button id="back" type="button" aria-label="이전 기록" title="이전 화면"><span aria-hidden="true">←</span></button>
+        <button id="forward" type="button" aria-label="다음 기록" title="다음 화면"><span aria-hidden="true">→</span></button>
+        <nav id="crumb" aria-label="현재 위치 경로"></nav>
+        <button id="parent" type="button" aria-label="상위 계층으로 이동" title="상위 계층">↑ 상위</button>
+      </div>
+      <div class="view-head">
+        <div>
+          <div id="scope" class="eyebrow"></div>
+          <h1 id="title" tabindex="-1"></h1>
+        </div>
+        <div class="head-actions">
+          <button id="open-in-sim" type="button" class="sim-cta" hidden>시뮬레이터 실행 ↗</button>
+          <button id="star" type="button" aria-label="현재 도식 북마크" aria-pressed="false" title="북마크">☆</button>
+          <button id="detail-toggle" type="button" aria-controls="details" aria-expanded="true" title="해설 패널">해설</button>
+        </div>
+      </div>
+      <div class="layerbar">
+        <span id="view-type-badge" class="type-pill"></span>
+        <label class="semantic" for="semantic"><input type="checkbox" id="semantic" checked> 의미적 확대</label>
+      </div>
+      <div id="canvas" tabindex="0" role="region" aria-label="인터랙티브 네트워크 다이어그램 캔버스">
+        <div id="world"></div>
+        <div id="hint" aria-hidden="true">휠·핀치: 확대 / 드래그: 이동 / 클릭: 해설 / 더블클릭: 내부 탐색</div>
+        <div id="zoom-controls" role="group" aria-label="캔버스 확대 축소">
+          <button id="zoomout" type="button" aria-label="다이어그램 축소" title="축소"><span aria-hidden="true">−</span></button>
+          <span id="zoom-value" aria-live="off">100%</span>
+          <button id="zoomin" type="button" aria-label="다이어그램 확대" title="확대"><span aria-hidden="true">+</span></button>
+          <button id="fit" type="button" aria-label="화면에 맞춤" title="화면 맞춤"><span aria-hidden="true">⛶</span></button>
+          <button id="maximize" type="button" aria-label="캔버스 최대화" aria-pressed="false" title="캔버스 최대화"><span aria-hidden="true">↗</span></button>
+        </div>
+        <div id="minimap" aria-hidden="true" title="미니맵 클릭: 해당 위치로 이동"></div>
+        <div id="legend" aria-hidden="true"></div>
+      </div>
+      <div id="state-strip" hidden></div>
+      <div id="player" role="region" aria-label="동작 시나리오 재생 컨트롤" hidden>
+        <div class="player-top"><span class="eyebrow">DYNAMIC / 동작 시나리오</span><strong id="step-label"></strong></div>
+        <div class="player-controls">
+          <button id="rewind" type="button" aria-label="첫 단계로 되감기" title="처음으로"><span aria-hidden="true">↺</span></button>
+          <button id="prevstep" type="button" aria-label="이전 단계" title="이전 단계"><span aria-hidden="true">◀</span></button>
+          <button id="play" type="button">▶ 재생</button>
+          <button id="nextstep" type="button" aria-label="다음 단계" title="다음 단계"><span aria-hidden="true">▶</span></button>
+          <input id="scrub" type="range" min="0" max="1" value="0" aria-label="동작 시나리오 단계 이동">
+          <select id="speed" aria-label="재생 속도"><option value="1">1×</option><option value="0.5">0.5×</option><option value="2">2×</option></select>
+        </div>
+        <p id="step-desc"></p>
+      </div>
+      <footer class="bottom">
+        <span id="stats"></span>
+        <span id="status" role="status" aria-live="polite" aria-atomic="true"></span>
+        <button id="readmark" type="button" aria-pressed="false">✓ 학습 완료</button>
+      </footer>
+    </main>
+
+    <aside id="details" aria-label="선택 항목 해설">
+      <div class="detail-head">
+        <span class="eyebrow">INSPECTOR / 해설</span>
+        <button id="close-detail" type="button" aria-label="해설 닫기"><span aria-hidden="true">×</span></button>
+      </div>
+      <div id="detail-content"></div>
+    </aside>
+  </div>
+
+  <!-- Mode 2: Flagship Live Packet Simulator Workbench -->
+  <section id="sim-view" class="sim-workbench" role="tabpanel" aria-labelledby="mode-sim" hidden>
+    <div class="sim-top">
+      <div class="sim-bar-row">
+        <label class="sim-inline-label">
+          <span>토폴로지</span>
+          <select id="sim-topo-select" aria-label="토폴로지 프리셋 선택"></select>
+        </label>
+        <label class="sim-inline-label">
+          <span>장애 시나리오</span>
+          <select id="sim-fault-select" aria-label="장애 시나리오 프리셋 선택"></select>
+        </label>
+        <label class="sim-inline-label">
+          <span>요청 예시</span>
+          <select id="sim-req-preset" aria-label="요청 예시 선택"></select>
+        </label>
+        <button id="sim-reset" type="button" title="모든 장비 규칙을 기본값으로 초기화">장비 초기화</button>
+      </div>
+
+      <div class="sim-console">
+        <div class="sim-console-tabs" role="tablist" aria-label="요청 콘솔 유형">
+          <button id="sim-tab-browser" type="button" role="tab" aria-selected="true" class="active">브라우저 주소창</button>
+          <button id="sim-tab-rest" type="button" role="tab" aria-selected="false">REST API 클라이언트</button>
+        </div>
+
+        <div id="sim-browser-inputs" class="sim-input-row">
+          <label for="sim-browser-url" class="visually-hidden">브라우저 요청 URL</label>
+          <input id="sim-browser-url" type="url" value="https://shop.example.test/products" placeholder="https://shop.example.test/products">
+          <button id="sim-send-browser" type="button" class="primary-inline">요청 보내기 ▶</button>
+        </div>
+
+        <div id="sim-rest-inputs" class="sim-rest-panel" hidden>
+          <div class="sim-input-row">
+            <label for="sim-rest-method" class="visually-hidden">HTTP 메서드</label>
+            <select id="sim-rest-method" aria-label="HTTP 메서드">
+              <option value="GET">GET</option>
+              <option value="POST">POST</option>
+              <option value="PUT">PUT</option>
+              <option value="DELETE">DELETE</option>
+            </select>
+            <label for="sim-rest-url" class="visually-hidden">REST API URL</label>
+            <input id="sim-rest-url" type="url" value="https://shop.example.test/api/products" placeholder="https://shop.example.test/api/products">
+            <button id="sim-send-rest" type="button" class="primary-inline">API 호출 ▶</button>
+          </div>
+          <div class="sim-rest-extra">
+            <label>
+              <span>요청 헤더 (줄바꿈 구분)</span>
+              <textarea id="sim-rest-headers" rows="2" spellcheck="false">Accept: application/json</textarea>
+            </label>
+            <label>
+              <span>JSON 바디 (POST/PUT)</span>
+              <textarea id="sim-rest-body" rows="2" spellcheck="false" placeholder='{"productId":"k8s-book","qty":2}'></textarea>
+            </label>
+          </div>
+        </div>
+
+        <div class="sim-toggles" role="group" aria-label="프로토콜 실행 옵션">
+          <label><input id="sim-opt-arp" type="checkbox"> ARP 캐시 사용</label>
+          <label><input id="sim-opt-dns" type="checkbox"> DNS 캐시 사용</label>
+          <label><input id="sim-opt-ka" type="checkbox"> Keep-Alive 재사용</label>
+          <label><input id="sim-opt-https" type="checkbox" checked> HTTPS (TLS 1.3)</label>
+          <label><input id="sim-opt-live" type="checkbox"> 실제 URL 호출 (fetch)</label>
+          <span id="sim-status" role="status" aria-live="polite" class="sim-status-msg"></span>
+        </div>
+      </div>
+
+      <div class="sim-timeline-bar">
+        <div class="sim-play-controls" role="group" aria-label="패킷 홉 재생 컨트롤">
+          <button id="sim-hop-first" type="button" aria-label="첫 패킷 홉"><span aria-hidden="true">⏮</span></button>
+          <button id="sim-hop-prev" type="button" aria-label="이전 패킷 홉"><span aria-hidden="true">◀</span></button>
+          <button id="sim-hop-play" type="button">▶ 자동 재생</button>
+          <button id="sim-hop-next" type="button" aria-label="다음 패킷 홉"><span aria-hidden="true">▶</span></button>
+          <span id="sim-hop-counter" class="sim-hop-counter">0 / 0</span>
+        </div>
+        <div id="sim-timeline-strip" class="sim-timeline-strip" role="list" aria-label="전송 홉 타임라인"></div>
+      </div>
+    </div>
+
+    <div class="sim-stage">
+      <div id="sim-canvas-wrap" class="sim-canvas-wrap" role="region" aria-label="계층별 네트워크 장비 토폴로지">
+        <div id="sim-topology-svg"></div>
+        <div id="sim-browser-card" class="sim-browser-card" hidden></div>
+      </div>
+      <aside id="sim-device-drawer" class="sim-device-drawer" aria-label="선택 장비 내부 테이블 및 규칙 편집" hidden>
+        <div class="detail-head">
+          <span class="eyebrow">DEVICE / 장비 규칙·테이블</span>
+          <button id="sim-drawer-close" type="button" aria-label="장비 설정 닫기"><span aria-hidden="true">×</span></button>
+        </div>
+        <div id="sim-device-body" class="sim-device-body"></div>
+      </aside>
+    </div>
+
+    <div id="sim-dock" class="sim-dock" role="region" aria-label="계층별 패킷 및 바이트 분석기">
+      <div class="sim-dock-tabs" role="tablist" aria-label="모바일 분석 탭">
+        <button id="sim-dock-tab-layers" type="button" role="tab" aria-selected="true" class="active">계층 필드 (Diff)</button>
+        <button id="sim-dock-tab-hex" type="button" role="tab" aria-selected="false">바이트 Hex 덤프</button>
+        <button id="sim-dock-tab-device" type="button" role="tab" aria-selected="false">장비 상태</button>
+      </div>
+      <div class="sim-dock-panes">
+        <div id="sim-layers-pane" class="sim-pane active">
+          <div class="sim-pane-head">
+            <div id="sim-hop-badges" class="sim-badges"></div>
+            <label id="sim-decrypt-wrap" class="sim-decrypt-toggle" hidden>
+              <input id="sim-opt-decrypt" type="checkbox"> TLS 세션 키로 복호화 (SSLKEYLOG)
+            </label>
+          </div>
+          <div id="sim-hop-summary" class="sim-hop-summary"></div>
+          <div id="sim-layer-tree" class="sim-layer-tree"></div>
+        </div>
+        <div id="sim-hex-pane" class="sim-pane">
+          <div class="sim-pane-head">
+            <strong>Wireshark 바이트 덤프 (Hex / ASCII)</strong>
+            <span id="sim-hex-meta" class="sim-hex-meta"></span>
+          </div>
+          <div id="sim-hex-explain" class="sim-hex-explain"></div>
+          <div id="sim-hex-dump" class="sim-hex-dump" tabindex="0" role="region" aria-label="패킷 16진수 및 ASCII 덤프"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="modal" closedby="any" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <h2 id="modal-title"></h2>
+      <button id="modal-close" type="button" aria-label="대화상자 닫기"><span aria-hidden="true">×</span></button>
+    </div>
+    <div id="modal-body"></div>
+  </dialog>
+
+  <script type="application/json" id="atlas-data">/*DATA*/</script>
+  <script>/*APP*/</script>
+</body>
+</html>

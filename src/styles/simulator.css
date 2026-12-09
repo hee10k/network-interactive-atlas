@@ -1,0 +1,380 @@
+/* Flagship Live Packet Simulator Workbench */
+.sim-workbench{
+  height:calc(100dvh - var(--hdr-h));
+  width:100%;
+  max-width:100vw;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(210px,1fr) minmax(240px,42%);
+  background:var(--bg);
+  overflow:hidden;
+}
+.sim-top{
+  min-width:0;
+  max-width:100%;
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
+  padding:8px 12px;
+  display:flex;
+  flex-direction:column;
+  gap:7px;
+}
+.sim-bar-row{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+}
+.sim-inline-label{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font-size:12px;
+  color:var(--muted);
+  font-weight:600;
+}
+.sim-inline-label select{
+  padding:4px 8px;
+  min-block-size:30px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--bg);
+  color:var(--ink);
+  font-size:12px;
+  max-width:250px;
+}
+.sim-console{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  background:var(--bg);
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:7px 9px;
+}
+.sim-console-tabs{display:inline-flex;gap:4px}
+.sim-console-tabs button{font-size:12px;padding:4px 10px;min-block-size:28px;background:transparent;border-color:transparent;color:var(--muted);font-weight:600}
+.sim-console-tabs button.active{background:var(--panel);color:var(--accent);border-color:var(--line);box-shadow:var(--shadow)}
+.sim-input-row{display:flex;gap:6px;align-items:center}
+.sim-input-row select{padding:5px 8px;min-block-size:34px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--ink);font-weight:700;font-size:12px}
+.sim-input-row input{
+  flex:1;
+  min-width:0;
+  padding:6px 10px;
+  min-block-size:34px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--panel);
+  color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:12.5px;
+}
+.primary-inline{background:#1e56b5;color:#fff;border-color:#1e56b5;font-weight:700;padding:6px 13px;min-block-size:34px;font-size:12.5px}
+.primary-inline:hover{background:#164494;color:#fff}
+.sim-rest-panel{display:flex;flex-direction:column;gap:6px}
+.sim-rest-extra{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sim-rest-extra label{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);font-weight:600}
+.sim-rest-extra textarea{
+  width:100%;
+  resize:vertical;
+  padding:5px 8px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--panel);
+  color:var(--ink);
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:11.5px;
+}
+.sim-toggles{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:10px;
+  font-size:11.5px;
+  color:var(--muted);
+}
+.sim-toggles label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;white-space:nowrap}
+.sim-toggles input{accent-color:var(--accent);inline-size:14px;block-size:14px}
+.sim-status-msg{margin-left:auto;font-weight:700;color:var(--accent);font-size:11.5px}
+
+/* Timeline Strip */
+.sim-timeline-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.sim-play-controls{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
+.sim-play-controls button{font-size:12px;padding:4px 8px;min-block-size:30px;min-inline-size:30px}
+.sim-hop-counter{font-size:11.5px;font-weight:700;color:var(--muted);min-width:46px;text-align:center}
+.sim-timeline-strip{
+  position:relative;
+  display:flex;
+  gap:5px;
+  overflow-x:auto;
+  flex:1;
+  min-width:0;
+  padding:2px 0;
+  overscroll-behavior-x:contain;
+}
+.hop-pill{
+  font-size:11px;
+  padding:4px 8px;
+  min-block-size:28px;
+  border-radius:999px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--ink);
+  flex-shrink:0;
+  font-weight:600;
+}
+.hop-pill[data-phase="ARP"]{border-color:#94a3b8}
+.hop-pill[data-phase="DNS"]{border-color:#8b5cf6}
+.hop-pill[data-phase="TCP"]{border-color:#3b82f6}
+.hop-pill[data-phase="TLS"]{border-color:#7c3aed}
+.hop-pill[data-phase="HTTP"]{border-color:#0f7061}
+.hop-pill[data-phase="DB"]{border-color:#d97706}
+.hop-pill[data-status="drop"],.hop-pill[data-status="reject"],.hop-pill[data-phase="CORS"],.hop-pill[data-phase="ICMP"]{
+  border-color:var(--danger);
+  color:var(--danger);
+  background:var(--danger-bg);
+}
+.hop-pill.active{
+  background:#1e56b5;
+  color:#fff;
+  border-color:#1e56b5;
+  box-shadow:0 0 0 2px #93c5fd88;
+}
+
+/* Middle Topology Stage */
+.sim-stage{
+  position:relative;
+  display:flex;
+  min-height:0;
+  min-width:0;
+  background:var(--canvas);
+  background-image:radial-gradient(var(--grid) .8px,transparent .8px);
+  background-size:18px 18px;
+  overflow:hidden;
+}
+.sim-canvas-wrap{
+  flex:1;
+  min-width:0;
+  min-height:0;
+  position:relative;
+  overflow:auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:10px;
+}
+#sim-topology-svg{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+#sim-topology-svg svg{max-width:100%;max-height:100%;width:auto;height:auto;display:block;border-radius:8px;box-shadow:0 0 0 1px var(--line),var(--shadow);background:#fff}
+.sim-dev-node{cursor:pointer;outline:none}
+.sim-dev-node:hover rect.dev-box{stroke-width:2.4}
+.sim-dev-node.active-dev rect.dev-box{stroke:#1e56b5;stroke-width:3;filter:drop-shadow(0 0 5px #1e56b555)}
+.sim-dev-node.fault-dev rect.dev-box{stroke:#b91c1c;stroke-width:2.6;fill:#fff5f5}
+.sim-link-active{stroke:#1e56b5!important;stroke-width:3.4!important}
+.sim-link-error{stroke:#b91c1c!important;stroke-width:3.4!important;stroke-dasharray:6 3}
+.sim-pkt-dot{transition:transform .35s ease}
+
+/* Mini Browser / Response Preview Card */
+.sim-browser-card{
+  position:absolute;
+  right:12px;
+  top:12px;
+  width:min(320px,calc(100% - 24px));
+  max-height:calc(100% - 24px);
+  overflow:auto;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:10px;
+  box-shadow:0 10px 30px #0003;
+  z-index:3;
+  font-size:12px;
+}
+.sim-browser-head{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  padding:7px 10px;
+  background:var(--bg);
+  border-bottom:1px solid var(--line);
+  font-weight:700;
+}
+.sim-browser-body{padding:9px 10px}
+.sim-browser-body pre{max-height:110px;overflow:auto;margin:6px 0;font-size:11px}
+.mini-shop-items{display:flex;flex-direction:column;gap:5px;margin:6px 0}
+.mini-shop-items>div{display:flex;justify-content:space-between;background:var(--bg);padding:6px 8px;border-radius:6px;border:1px solid var(--line)}
+.mini-err{color:var(--danger);font-weight:600;margin:4px 0}
+.mini-meta{font-size:11px;color:var(--muted);margin-top:6px;display:flex;flex-direction:column;gap:2px}
+
+/* Slide-over Device Inspector Drawer */
+.sim-device-drawer{
+  width:min(340px,88vw);
+  background:var(--panel);
+  border-left:1px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  box-shadow:-6px 0 24px #0002;
+  z-index:4;
+}
+.sim-device-body{padding:12px 14px;overflow:auto;flex:1;overscroll-behavior:contain;font-size:12.5px}
+.sim-device-body h3{font-size:14px;margin:12px 0 6px;border-top:1px solid var(--line);padding-top:10px}
+.dev-ctrl{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.dev-ctrl label{display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer}
+.dev-ctrl input[type=text],.dev-ctrl input[type=number],.dev-ctrl select{
+  padding:6px 8px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:var(--bg);
+  color:var(--ink);
+}
+.dev-kv-table{width:100%;border-collapse:collapse;font-size:11.5px;margin:6px 0}
+.dev-kv-table th,.dev-kv-table td{border:1px solid var(--line);padding:5px 7px;text-align:left}
+.dev-kv-table th{background:var(--bg);color:var(--muted)}
+
+/* Bottom Analysis Dock */
+.sim-dock{
+  min-width:0;
+  max-width:100%;
+  background:var(--panel);
+  border-top:2px solid var(--line);
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  overflow:hidden;
+}
+.sim-dock-tabs{display:none;border-bottom:1px solid var(--line);background:var(--bg);padding:4px 8px;gap:5px}
+.sim-dock-tabs button{flex:1;font-size:12px;padding:6px;min-block-size:34px;border-color:transparent;background:transparent;color:var(--muted);font-weight:700}
+.sim-dock-tabs button.active{background:var(--panel);color:var(--accent);border-color:var(--line)}
+.sim-dock-panes{
+  flex:1;
+  min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);
+}
+.sim-pane{
+  min-width:0;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+#sim-layers-pane{border-right:1px solid var(--line)}
+.sim-pane-head{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  padding:7px 12px;
+  border-bottom:1px solid var(--line);
+  background:var(--bg);
+  font-size:12px;
+}
+.sim-badges{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.sim-badge{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;border:1px solid transparent}
+.sim-badge.model{background:var(--tint);color:var(--accent);border-color:#93c5fd66}
+.sim-badge.live{background:var(--done-bg);color:var(--done);border-color:var(--done)}
+.sim-badge.err{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+.sim-badge.warn{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.sim-decrypt-toggle{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--purple);cursor:pointer}
+.sim-decrypt-toggle input{accent-color:var(--purple)}
+.sim-hop-summary{padding:7px 12px;border-bottom:1px solid var(--line);font-size:12.5px;background:var(--panel)}
+.sim-hop-summary p{margin:0 0 4px;font-weight:650}
+.sim-hop-log{margin:0;padding-left:18px;font-size:11.5px;color:var(--muted)}
+.sim-layer-tree{flex:1;overflow:auto;padding:8px 12px 14px;overscroll-behavior:contain;scroll-padding-bottom:1.5rem}
+.layer-group{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.layer-group>summary{padding:7px 10px;background:var(--bg);font-size:12px;font-weight:700;color:var(--ink)}
+.layer-group[data-layer="L2"]>summary{border-left:4px solid #475569}
+.layer-group[data-layer="L3"]>summary{border-left:4px solid #b45309}
+.layer-group[data-layer="L4"]>summary{border-left:4px solid #1e56b5}
+.layer-group[data-layer="L6"]>summary{border-left:4px solid #6d28d9}
+.layer-group[data-layer="L7"]>summary{border-left:4px solid #0f7061}
+.field-row{
+  width:100%;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  padding:7px 10px;
+  text-align:left;
+  white-space:normal;
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  background:var(--panel);
+}
+.field-row:hover{background:var(--tint)}
+.field-row.active{background:var(--tint);box-shadow:inset 3px 0 0 var(--accent)}
+.field-row-top{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;font-size:12px}
+.field-row-top strong{color:var(--ink)}
+.field-row-top code{font-size:11.5px}
+.field-off{margin-left:auto;font-size:10.5px;color:var(--muted);font-family:ui-monospace,monospace}
+.diff-tag{background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn);font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px}
+.field-diff-note{font-size:11px;color:var(--warn);font-weight:600}
+.field-ko{font-size:11.5px;color:var(--muted)}
+
+/* Hex / ASCII Dump */
+.sim-hex-meta{font-size:11px;color:var(--muted);font-family:ui-monospace,monospace}
+.sim-hex-explain{padding:7px 12px;border-bottom:1px solid var(--line);font-size:12px;background:var(--tint);color:var(--ink);min-height:36px}
+.sim-hex-dump{
+  flex:1;
+  overflow:auto;
+  padding:8px 10px 14px;
+  font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  overscroll-behavior:contain;
+  scroll-padding-bottom:1.5rem;
+}
+.hex-row{display:flex;gap:10px;white-space:pre;align-items:baseline}
+.hex-off{color:var(--muted);user-select:none;flex-shrink:0}
+.hex-bytes{display:flex;gap:4px;flex-shrink:0}
+.hex-ascii{display:flex;color:var(--muted);flex-shrink:0;border-left:1px solid var(--line);padding-left:8px}
+.hb,.ha{cursor:pointer;border-radius:3px;padding:0 1px}
+.hb[data-layer="L2"],.ha[data-layer="L2"]{background:#e2e8f066}
+.hb[data-layer="L3"],.ha[data-layer="L3"]{background:#fde68a55}
+.hb[data-layer="L4"],.ha[data-layer="L4"]{background:#bfdbfe66}
+.hb[data-layer="L6"],.ha[data-layer="L6"]{background:#ddd6fe66}
+.hb[data-layer="L7"],.ha[data-layer="L7"]{background:#bbf7d066}
+body.dark .hb[data-layer="L2"],body.dark .ha[data-layer="L2"]{background:#47556966}
+body.dark .hb[data-layer="L3"],body.dark .ha[data-layer="L3"]{background:#92400e66}
+body.dark .hb[data-layer="L4"],body.dark .ha[data-layer="L4"]{background:#1e40af66}
+body.dark .hb[data-layer="L6"],body.dark .ha[data-layer="L6"]{background:#5b21b666}
+body.dark .hb[data-layer="L7"],body.dark .ha[data-layer="L7"]{background:#065f4666}
+.hb.hl,.ha.hl{background:#1e56b5!important;color:#fff!important;font-weight:700}
+
+@media(max-width:960px){
+  .sim-rest-extra{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+  .sim-workbench{
+    height:calc(100dvh - var(--hdr-h));
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto minmax(150px,34%) minmax(220px,1fr);
+  }
+  .sim-top{padding:6px 8px;gap:5px}
+  .sim-bar-row{gap:5px}
+  .sim-inline-label{font-size:11px;flex:1 1 46%;min-width:0}
+  .sim-inline-label select{flex:1;min-width:0;max-width:none;font-size:11px}
+  .sim-toggles{gap:7px;font-size:11px}
+  .sim-status-msg{flex-basis:100%;margin-left:0}
+  .sim-browser-card{position:static;width:100%;max-height:110px;margin-top:4px;flex-shrink:0}
+  .sim-canvas-wrap{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:6px}
+  #sim-topology-svg{height:auto;flex:1;min-height:110px}
+  #sim-topology-svg svg{width:100%;height:auto;max-height:none}
+  .sim-device-drawer{
+    position:absolute;
+    inset:0;
+    width:100%;
+    border-left:0;
+  }
+  .sim-dock-tabs{display:flex}
+  .sim-dock-panes{display:block;position:relative}
+  .sim-pane{display:none;height:100%}
+  .sim-pane.active{display:flex}
+  #sim-layers-pane{border-right:0}
+  .sim-hex-dump{font-size:10.5px}
+  .hex-row{gap:6px}
+}
+@media(max-width:380px){
+  .sim-input-row{flex-wrap:wrap}
+  .sim-input-row input{flex:1 1 100%}
+  .primary-inline{width:100%}
+  .sim-play-controls button{padding:4px 5px;font-size:11px}
+}

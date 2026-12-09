@@ -1,0 +1,257 @@
+{
+  "records": {
+    "browser": {
+      "name": "클라이언트 PC / 브라우저",
+      "kind": "Host",
+      "short": "URL 입력·요청 생성",
+      "summary": "사용자의 URL 입력이나 API 호출을 HTTP·TLS·TCP·IP·Ethernet 패킷으로 만들어 네트워크로 전송합니다.",
+      "explanation": "클라이언트 PC(192.168.1.10) 안의 브라우저 또는 REST 클라이언트는 요청을 시작하고 최종 응답을 화면에 표시하는 종단점(Endpoint)입니다. 도메인 해석(DNS)부터 소켓 연결(TCP/TLS)과 HTTP 파싱까지 OS 커널과 협력해 처리합니다.",
+      "location": "홈 LAN (192.168.1.10 · MAC 02:aa:bb:00:01:10)",
+      "detail": "브라우저는 단순 HTTP 전송기일 뿐 아니라 Same-Origin Policy(CORS), 쿠키 저장소, DNS·HTTP 캐시, TLS 인증서 신뢰 검증까지 수행하는 보안 경계 역할을 합니다.",
+      "contrast": "curl이나 Postman 같은 CLI/REST 도구는 CORS 정책을 강제하지 않지만, 브라우저는 교차 출처 응답에 Access-Control-Allow-Origin 헤더가 없으면 JavaScript 접근을 차단합니다.",
+      "related": ["L0-02", "L0-04", "L0-06"]
+    },
+    "l2_switch": {
+      "name": "L2 스위치",
+      "kind": "Infrastructure",
+      "short": "MAC 학습·프레임 전달",
+      "summary": "같은 LAN 안에서 이더넷 프레임의 목적지 MAC 주소만 보고 해당 물리 포트로 프레임을 전달합니다.",
+      "explanation": "L2 스위치는 IP 주소를 해석하지 않고 각 포트에서 들어온 프레임의 출발지 MAC 주소를 MAC 주소 테이블에 자동 학습합니다. 목적지 MAC이 테이블에 있으면 해당 포트로만 전달(유니캐스트 포워딩)하고, 모르거나 브로드캐스트(ff:ff:ff:ff:ff:ff)이면 나머지 모든 포트로 복사(플러딩)합니다.",
+      "location": "홈 LAN 액세스 계층 (L2)",
+      "detail": "스위치는 프레임을 전달할 때 출발지·목적지 MAC 주소나 IP TTL을 변경하지 않고 투명하게 통과시킵니다.",
+      "contrast": "L2 스위치는 같은 서브넷(브로드캐스트 도메인) 안에서 MAC으로 전달하고, L3 라우터는 서로 다른 서브넷 사이를 IP 라우팅 테이블로 연결합니다.",
+      "related": ["L0-04", "L0-06"]
+    },
+    "nat_router": {
+      "name": "L3 NAT 라우터",
+      "kind": "Infrastructure",
+      "short": "라우팅·SNAT/NAPT",
+      "summary": "사설 LAN과 인터넷을 연결하며 라우팅 테이블 조회, TTL 1 감소, 사설 IP→공인 IP(NAPT) 변환을 수행합니다.",
+      "explanation": "홈·사내 경계에 놓인 L3 라우터(LAN 192.168.1.1 / WAN 198.51.100.25)는 사설 대역(192.168.1.0/24)의 기본 게이트웨이 역할을 합니다. 인터넷으로 나가는 패킷의 출발지 IP와 포트를 공인 IP와 고유 포트로 바꾸고(SNAT/NAPT) 변환 테이블에 기록해 응답이 원래 PC로 돌아오게 합니다.",
+      "location": "홈 LAN ↔ ISP 경계 (192.168.1.1 / 198.51.100.25)",
+      "detail": "L3 라우터를 통과할 때마다 L2 이더넷 헤더는 다음 홉 MAC으로 완전히 교체되며 IPv4 TTL이 1 감소하고 헤더 체크섬이 다시 계산됩니다.",
+      "contrast": "L2 스위치와 달리 L3 라우터는 브로드캐스트(ARP 등)를 다른 네트워크로 넘기지 않고 차단합니다.",
+      "related": ["L0-02", "L0-04", "L0-06"]
+    },
+    "recursive_dns": {
+      "name": "재귀 DNS 서버",
+      "kind": "System",
+      "short": "도메인 → IP 해석",
+      "summary": "클라이언트 대신 도메인 이름(shop.example.test)을 조회해 IP 주소(203.0.113.10)를 반환하고 TTL 동안 캐시합니다.",
+      "explanation": "재귀 DNS 리졸버(198.51.100.53)는 UDP 53(대용량 응답이나 DoT/DoH 시 TCP/TLS)으로 도메인 질의를 받아 캐시를 먼저 확인하고, 없으면 Root → TLD → 권한(Authoritative) 네임서버를 차례로 조회해 최종 IP를 돌려줍니다.",
+      "location": "ISP / 공용 DNS 구간 (198.51.100.53:53)",
+      "detail": "응답 레코드의 TTL(예: 300초) 동안 결과를 캐시해 반복 조회를 줄입니다. 레코드가 없으면 NXDOMAIN(RCODE 3)을 반환합니다.",
+      "contrast": "DNS는 주소록에서 전화번호(IP)를 찾는 과정일 뿐, 실제 HTTP 트래픽이 DNS 서버를 통과해 흐르는 것은 아닙니다.",
+      "related": ["L0-02", "L0-06"]
+    },
+    "isp_router": {
+      "name": "인터넷 백본 라우터",
+      "kind": "Infrastructure",
+      "short": "L3 최장 접두사 라우팅",
+      "summary": "목적지 IP의 네트워크 대역을 라우팅 테이블과 대조해 다음 홉 라우터로 패킷을 전달합니다.",
+      "explanation": "ISP와 인터넷 백본 라우터(198.51.100.1 ↔ 203.0.113.1)는 목적지 공인 IP(203.0.113.10)에 대해 라우팅 테이블에서 가장 구체적으로 일치하는 경로(최장 접두사 일치, LPM)를 선택합니다. 이 과정에서 IPv4 TTL이 1 감소하며 0에 도달하면 패킷을 버리고 ICMP Time Exceeded를 돌려보냅니다.",
+      "location": "인터넷 · ISP 구간",
+      "detail": "중간 라우터는 HTTPS 패킷의 L3 IP 주소만 읽을 뿐 L7 HTTP 경로와 본문(TLS 암호문)은 열어보지 못합니다.",
+      "contrast": "중간 백본 라우터는 사설 IP(192.168.x.x, 10.x.x.x)를 경로로 갖지 않으므로 반드시 경계 NAT를 거친 공인 IP만 전달합니다.",
+      "related": ["L0-04", "L0-06"]
+    },
+    "edge_fw": {
+      "name": "경계 방화벽",
+      "kind": "Infrastructure",
+      "short": "L3/L4 ACL·DNAT 통제",
+      "summary": "허용된 IP·포트(TCP 443/80)만 통과시키고 공인 VIP를 DMZ 내부 프록시 주소로 DNAT 변환합니다.",
+      "explanation": "서비스 데이터센터 입구의 상태 기반(Stateful) 방화벽(외부 203.0.113.10 / DMZ 10.10.10.1)은 인바운드 보안 정책(ACL)을 검사해 허용된 포트만 통과시키고 연결 상태 테이블에 기록합니다. 차단 정책이 DROP이면 응답 없이 패킷을 버려 타임아웃을 일으키고, REJECT이면 TCP RST나 ICMP Unreachable을 즉시 돌려보냅니다.",
+      "location": "데이터센터 외부 경계 (203.0.113.10)",
+      "detail": "외부 고객에게 공개된 공인 VIP 203.0.113.10:443을 DMZ 내부 L7 프록시 10.10.10.10:443으로 목적지 주소 변환(DNAT)합니다.",
+      "contrast": "방화벽 DROP은 클라이언트가 응답을 기다리다 타임아웃(timed out)되고, 서버 포트가 닫혀 있거나 REJECT 규칙이면 즉시 연결 거부(refused)가 돌아옵니다.",
+      "related": ["L0-06", "L0-02"]
+    },
+    "l7_proxy": {
+      "name": "L7 리버스 프록시 / LB",
+      "kind": "Container",
+      "short": "TLS 종료·HTTP 분산",
+      "summary": "클라이언트의 HTTPS 암호화를 종료하고 HTTP 경로와 헬스체크에 따라 정상 API 서버로 요청을 분산합니다.",
+      "explanation": "L7 리버스 프록시·로드밸런서(10.10.10.10:443)는 외부 TLS 1.3 연결을 종료(TLS Termination)해 HTTP 요청 라인과 헤더를 직접 읽습니다. 이후 원본 클라이언트 IP를 X-Forwarded-For 헤더에 기록하고, 헬스체크가 정상인 백엔드 API 서버(#1 또는 #2)로 새 내부 연결을 열어 전달합니다.",
+      "location": "DMZ 서브넷 (10.10.10.10:443)",
+      "detail": "뒤쪽 API 서버가 모두 비정상이면 프록시는 클라이언트에게 HTTP 502 Bad Gateway 또는 503 Service Unavailable을 반환합니다.",
+      "contrast": "L4 로드밸런서는 IP·포트 수준에서 패킷을 넘기지만, L7 프록시는 TLS를 복호화해 URL 경로(/api vs /static), Host 헤더, 쿠키 기반 라우팅까지 처리합니다.",
+      "related": ["L0-02", "L0-04", "L0-06"]
+    },
+    "api_server": {
+      "name": "API 서버 (#1/#2)",
+      "kind": "Container",
+      "short": "비즈니스 로직·JSON 응답",
+      "summary": "프록시로부터 전달받은 HTTP 요청을 인증·처리하고 필요 시 DB를 조회해 JSON/HTML 응답을 생성합니다.",
+      "explanation": "내부 앱 서브넷에서 실행되는 API 서버(10.10.20.11:8080, 10.10.20.12:8080)는 HTTP 요청의 인증 토큰, 경로, JSON 본문을 검증해 업무 로직을 수행합니다. 브라우저 교차 출처 요청에 대해 Access-Control-Allow-Origin 같은 CORS 응답 헤더도 이곳(또는 프록시)에서 제어합니다.",
+      "location": "내부 앱 서브넷 (10.10.20.11~12:8080)",
+      "detail": "여러 대의 무상태(Stateless) API 인스턴스로 수평 확장해 한 대가 장애가 나도 L7 LB 헬스체크로 자동 우회할 수 있습니다.",
+      "contrast": "L7 프록시는 클라이언트와의 외부 TCP/TLS 세션을 맡고, API 서버는 프록시와의 내부 HTTP 연결과 DB SQL 세션을 처리합니다.",
+      "related": ["L0-02", "L0-06"]
+    },
+    "pg_db": {
+      "name": "PostgreSQL DB",
+      "kind": "Data store",
+      "short": "SQL :5432 데이터 저장",
+      "summary": "외부 인터넷에서 격리된 내부망에서 API 서버의 TCP 5432 SQL 요청을 처리하고 영속 데이터를 보관합니다.",
+      "explanation": "데이터베이스 서버(10.10.30.20:5432)는 상품 목록과 주문 내역을 영구 저장합니다. 공인 IP가 없으며 방화벽·서브넷 정책상 오직 앱 서브넷의 API 서버에서만 TCP 5432 연결을 허용합니다.",
+      "location": "내부 DB 서브넷 (10.10.30.20:5432)",
+      "detail": "DB 연결은 보통 API 서버의 커넥션 풀(Keep-Alive 장기 TCP 세션)로 유지해 매 요청마다 핸드셰이크 비용을 줄입니다.",
+      "contrast": "고객 브라우저는 절대로 DB에 직접 연결하지 않으며 항상 방화벽·L7 프록시·API 서버를 거쳐 간접 접근합니다.",
+      "related": ["L0-02", "L0-06"]
+    },
+    "layer_app": {
+      "name": "응용 계층 (L5~L7)",
+      "kind": "Scope",
+      "short": "사용자 데이터·API 의미",
+      "summary": "브라우저와 서버가 주고받는 메시지 형식(HTTP, DNS)과 암호화(TLS) 규칙을 담당하는 최상위 계층입니다.",
+      "explanation": "응용 계층은 사용자가 직접 체감하는 요청 경로, 헤더, JSON 본문, 도메인 질의, TLS 암호화를 정의합니다. 개발자가 API 응답 코드(200/401/404/503)와 CORS 헤더를 다루는 계층입니다.",
+      "location": "프로세스(브라우저·웹서버·프록시)",
+      "detail": "OSI 모델의 세션(L5)·표현(L6)·응용(L7) 계층은 실제 TCP/IP 스택에서는 응용 계층과 TLS 라이브러리 영역으로 구현됩니다.",
+      "contrast": "응용 계층은 메시지의 의미를 정의하고, 하위 L4 전송 계층은 그 바이트를 목적지 포트까지 안전하게 배달하는 역할만 맡습니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "proto_app": {
+      "name": "HTTP · DNS · TLS",
+      "kind": "Component",
+      "short": "대표 응용 프로토콜",
+      "summary": "웹 요청(HTTP), 이름 해석(DNS), 전송 보안(TLS)을 담당하는 실무 핵심 응용 프로토콜 묶음입니다.",
+      "explanation": "실무 웹 서비스 통신의 대부분은 DNS로 주소를 찾고, TLS 1.3으로 암호화 채널을 연 뒤, HTTP/1.1·2·3 메시지로 데이터를 교환하는 조합으로 동작합니다. 대표 진단 도구는 curl, dig, openssl s_client입니다.",
+      "location": "L7 / L6 계층",
+      "detail": "L7 리버스 프록시, CDN, WAF가 이 계층의 헤더와 경로를 검사·변환합니다.",
+      "contrast": "DNS는 주로 UDP 53을, HTTPS는 TCP 443(HTTP/3는 UDP 443 QUIC)을 하위 전송 계층으로 사용합니다.",
+      "related": ["L0-03", "L0-02"]
+    },
+    "layer_trans": {
+      "name": "전송 계층 (L4)",
+      "kind": "Scope",
+      "short": "포트 식별·신뢰 전송",
+      "summary": "한 서버 안의 여러 프로세스를 포트 번호로 구분하고 연결·순서·재전송(TCP) 또는 빠른 전송(UDP)을 제공합니다.",
+      "explanation": "전송 계층은 IP 주소로 찾아간 호스트 안에서 정확히 어떤 프로그램(예: 443 웹서버, 5432 DB)에게 데이터를 넘길지 포트 번호로 식별합니다. TCP는 3-Way Handshake와 재전송·흐름 제어로 신뢰성을 보장합니다.",
+      "location": "OS 커널 TCP/UDP 스택",
+      "detail": "5-Tuple(프로토콜, 출발지 IP/포트, 목적지 IP/포트)로 하나의 소켓 연결을 유일하게 식별합니다.",
+      "contrast": "L3 IP는 호스트(서버)까지만 배달하고, L4 TCP/UDP는 그 서버 안의 특정 프로세스(포트)까지 전달합니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "proto_trans": {
+      "name": "TCP · UDP · 포트",
+      "kind": "Component",
+      "short": "연결 지향 vs 비연결",
+      "summary": "신뢰성 중심의 TCP와 저지연 단순 전송 중심의 UDP, 그리고 프로세스 창구인 포트 번호 체계입니다.",
+      "explanation": "TCP는 순서 보장과 손실 재전송이 필수인 HTTP/1.1·2, SQL, SSH에 쓰이고, UDP는 빠른 단발 질의(DNS)나 자체 신뢰 전송을 구현하는 QUIC(HTTP/3)·실시간 미디어에 쓰입니다. 대표 진단 도구는 ss, nc, telnet입니다.",
+      "location": "L4 전송 계층",
+      "detail": "L4 방화벽과 L4 로드밸런서가 포트 번호와 TCP 연결 상태(SYN/ESTABLISHED)를 기준으로 트래픽을 통제·분산합니다.",
+      "contrast": "UDP는 연결 수립(Handshake)이 없어 빠르지만 패킷이 유실되어도 L4 수준에서 자동 재전송하지 않습니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "layer_net": {
+      "name": "네트워크 계층 (L3)",
+      "kind": "Scope",
+      "short": "IP 주소·망 간 라우팅",
+      "summary": "서로 다른 물리 네트워크 사이에서 논리적 IP 주소와 라우팅 테이블을 이용해 최종 목적지까지 경로를 찾습니다.",
+      "explanation": "네트워크 계층은 전 세계 수많은 LAN을 하나로 잇는 인터넷의 핵심 계층입니다. 라우터들은 목적지 IP 주소를 보고 다음 홉을 결정하며, 패킷이 무한히 돌지 않도록 TTL을 1씩 줄입니다.",
+      "location": "OS 커널 IP 계층 · L3 라우터",
+      "detail": "서브넷(CIDR)으로 네트워크 경계를 나누고, 사설 IP와 공인 IP 경계에서 NAT 변환을 수행합니다.",
+      "contrast": "L2 주소(MAC)는 같은 LAN 안에서만 통하지만, L3 주소(IP)는 라우터를 넘어 전 세계 목적지를 가리킵니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "proto_net": {
+      "name": "IPv4 · IPv6 · ICMP",
+      "kind": "Component",
+      "short": "주소·경로·오류 보고",
+      "summary": "논리 주소와 라우팅을 담당하는 IPv4/IPv6와 경로 도달성·오류를 알리는 ICMP 프로토콜입니다.",
+      "explanation": "IPv4(32비트)와 IPv6(128비트)는 패킷의 출발지·목적지 주소를 정의하고, ICMP는 ping(Echo Request/Reply)이나 traceroute(TTL 초과 시 Time Exceeded) 같은 네트워크 진단·오류 통지를 담당합니다. 대표 도구는 ip route, ping, traceroute입니다.",
+      "location": "L3 네트워크 계층",
+      "detail": "ICMP는 포트 번호가 없는 L3 프로토콜(IP Protocol 1)이므로 TCP 포트 열림 여부를 직접 검사하지는 못합니다.",
+      "contrast": "ping이 성공해도 방화벽이 TCP 443을 막았거나 웹 서버 프로세스가 꺼져 있으면 HTTPS 접속은 실패합니다.",
+      "related": ["L0-03", "L0-06"]
+    },
+    "layer_link": {
+      "name": "링크·물리 계층 (L1~L2)",
+      "kind": "Scope",
+      "short": "같은 망 프레임·신호",
+      "summary": "유선 케이블·광섬유·무선 전파(L1) 위에서 바로 인접한 장비까지 MAC 주소 기반 이더넷 프레임(L2)을 전달합니다.",
+      "explanation": "링크 계층은 같은 LAN(서브넷)에 직접 연결된 NIC와 스위치 사이에서 비트열을 프레임 단위로 주고받습니다. IP 주소에 대응하는 옆 장비의 MAC 주소를 찾기 위해 ARP를 사용합니다.",
+      "location": "네트워크 카드(NIC) · L2 스위치 · 케이블",
+      "detail": "이더넷 기본 최대 페이로드 크기(MTU)는 보통 1500바이트이며, VLAN(802.1Q) 태그로 논리 망을 나눌 수 있습니다.",
+      "contrast": "L2 헤더는 다음 라우터에 도착하자마자 벗겨지고 다음 링크용 새 MAC 헤더로 교체됩니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "proto_link": {
+      "name": "Ethernet · MAC · ARP",
+      "kind": "Component",
+      "short": "프레임·물리주소·매핑",
+      "summary": "LAN 구간 프레임 규격인 이더넷, 48비트 하드웨어 MAC 주소, IP↔MAC 매핑 프로토콜 ARP입니다.",
+      "explanation": "호스트가 패킷을 내보낼 때 목적지 IP가 같은 서브넷이면 목적지 호스트의 MAC을, 다른 서브넷이면 기본 게이트웨이 라우터의 MAC을 ARP로 조회해 이더넷 프레임의 Dst MAC에 적습니다. 대표 도구는 ip link, ip neigh, arp입니다.",
+      "location": "L2 데이터 링크 계층",
+      "detail": "ARP 요청은 같은 LAN 전체(ff:ff:ff:ff:ff:ff)로 브로드캐스트되므로 L3 라우터 너머로는 넘어가지 않습니다.",
+      "contrast": "원격 서버(203.0.113.10)로 보낼 때 PC의 이더넷 Dst MAC에는 원격 서버 MAC이 아니라 우리 집 게이트웨이 라우터 MAC이 들어갑니다.",
+      "related": ["L0-03", "L0-04"]
+    },
+    "metric_bw": {
+      "name": "대역폭 (Bandwidth)",
+      "kind": "Condition",
+      "short": "초당 최대 전송량 (bps)",
+      "summary": "링크가 1초 동안 실어 보낼 수 있는 최대 비트 수(Mbps/Gbps)를 뜻하는 회선 용량 지표입니다.",
+      "explanation": "대역폭은 고속도로의 차선 수에 해당하며, 대용량 동영상·이미지 다운로드나 백업 전송 속도를 결정합니다. 하지만 패킷 1개가 목적지까지 날아가는 편도 시간 자체를 줄여 주지는 못합니다.",
+      "location": "링크·경로 전체의 최소 병목 구간",
+      "detail": "전체 경로의 실제 최대 처리량(Throughput)은 경유하는 여러 링크 중 가장 좁은 병목 구간의 대역폭과 TCP 윈도우·손실률에 의해 제한됩니다.",
+      "contrast": "대역폭이 넓어도 왕복 지연(RTT)이 높으면 작은 API 요청을 여러 번 주고받는 화면은 여전히 느리게 느껴집니다.",
+      "related": ["L0-05", "L0-02"]
+    },
+    "metric_rtt": {
+      "name": "지연 시간 (Latency · RTT)",
+      "kind": "Condition",
+      "short": "왕복 소요 시간 (ms)",
+      "summary": "요청 패킷이 목적지에 도착해 응답이 돌아오기까지 걸리는 왕복 시간(Round-Trip Time)입니다.",
+      "explanation": "RTT는 물리적 거리(광섬유 전파 지연), 라우터 큐잉 대기 시간, 직렬화 지연의 합입니다. DNS·TCP·TLS·HTTP가 순차적으로 여러 번 왕복하면 전체 로딩 시간이 RTT의 배수로 늘어납니다.",
+      "location": "종단 간 왕복 경로 전체",
+      "detail": "HTTP Keep-Alive, TLS 1.3(1-RTT), CDN(물리 거리 단축)은 모두 RTT 횟수나 거리 자체를 줄이기 위한 핵심 기법입니다.",
+      "contrast": "대역폭은 증설로 늘릴 수 있지만, 서울↔미국 간 광속 전파 지연(RTT 하한선)은 회선을 늘려도 물리적으로 줄일 수 없습니다.",
+      "related": ["L0-05", "L0-02"]
+    },
+    "metric_jitter": {
+      "name": "지터 (Jitter)",
+      "kind": "Condition",
+      "short": "지연 시간의 흔들림",
+      "summary": "연속된 패킷들의 도착 지연 시간(Latency)이 일정하지 않고 들쭉날쭉 변하는 편차입니다.",
+      "explanation": "평균 RTT가 30ms로 양호해 보여도 순간적으로 15ms와 180ms 사이를 오가면 지터가 큰 상태입니다. 주로 라우터 버퍼 혼잡이나 Wi-Fi 무선 간섭 때문에 발생합니다.",
+      "location": "혼잡 링크·무선 구간",
+      "detail": "음성 통화(VoIP), 화상회의, 온라인 게임에서는 지터 버퍼를 넘기는 지연 편차가 곧장 음성 끊김과 화면 튐으로 이어집니다.",
+      "contrast": "일반 웹 파일 다운로드는 지터의 영향을 덜 받지만 실시간 UDP 스트리밍은 평균 RTT보다 지터에 훨씬 민감합니다.",
+      "related": ["L0-05"]
+    },
+    "metric_loss": {
+      "name": "패킷 손실 (Packet Loss)",
+      "kind": "Condition",
+      "short": "전송 중 유실 비율 (%)",
+      "summary": "전송한 패킷 중 라우터 버퍼 초과, 물리 회선 오류, 방화벽 드롭 등으로 목적지에 도착하지 못한 비율입니다.",
+      "explanation": "패킷 손실이 발생하면 TCP는 유실을 네트워크 혼잡 신호로 판단해 재전송을 수행하고 혼잡 윈도우(cwnd)를 절반 이하로 줄입니다. 이 때문에 손실률이 1~2%만 되어도 처리량이 급락합니다.",
+      "location": "혼잡 라우터 큐 · 불량 케이블 · 무선 구간",
+      "detail": "ping이나 mtr로 중간 홉이 아닌 최종 목적지의 손실률을 확인해야 실제 통신 영향 여부를 정확히 판정할 수 있습니다.",
+      "contrast": "중간 라우터가 ICMP 응답만 제한(Rate Limit)해 traceroute 중간 홉에 손실이 찍혀도 최종 목적지 손실이 0%라면 정상 경로입니다.",
+      "related": ["L0-05"]
+    },
+    "impact_web": {
+      "name": "웹 · REST API 체감 응답",
+      "kind": "Outcome",
+      "short": "TTFB · 페이지 로딩",
+      "summary": "사용자가 페이지를 열거나 API를 호출할 때 첫 바이트(TTFB)와 전체 응답 완료까지 체감하는 성능입니다.",
+      "explanation": "웹·API 응답 속도는 연결 수립에 드는 RTT 횟수(DNS·TCP·TLS)와 패킷 손실에 따른 TCP 재전송 여부에 가장 크게 좌우됩니다. 정적 번들이 크면 대역폭 영향도 커집니다.",
+      "location": "클라이언트 브라우저·API 호출자",
+      "detail": "curl -w 옵션이나 브라우저 DevTools Network 탭으로 단계별 소요 시간을 분해해 병목 구간을 찾습니다.",
+      "contrast": "서버 CPU가 0.01초 만에 응답을 만들어도 네트워크 RTT가 200ms이고 Keep-Alive가 꺼져 있으면 사용자는 0.8초 이상 기다리게 됩니다.",
+      "related": ["L0-05", "L0-02"]
+    },
+    "impact_stream": {
+      "name": "실시간 음성·영상·게임",
+      "kind": "Outcome",
+      "short": "끊김·지연 민감 트래픽",
+      "summary": "늦게 도착한 재전송 데이터보다 지금 당장의 일정한 패킷 도착이 더 중요한 실시간 트래픽입니다.",
+      "explanation": "실시간 미디어와 게임은 TCP 재전송 대기로 화면 전체가 멈추는 현상(HOL 블로킹)을 피하기 위해 주로 UDP 기반 프로토콜을 사용하며, 높은 지터와 패킷 손실에 즉각 반응합니다.",
+      "location": "실시간 미디어·화상회의 클라이언트",
+      "detail": "지터가 높을 때는 유선 이더넷 전환이나 QoS 우선순위 설정으로 큐잉 편차를 줄입니다.",
+      "contrast": "웹·API는 데이터 무결성(TCP 재전송)이 최우선이고, 실시간 음성·영상은 일정한 저지연 도착(낮은 RTT·지터)이 최우선입니다.",
+      "related": ["L0-05"]
+    }
+  }
+}
