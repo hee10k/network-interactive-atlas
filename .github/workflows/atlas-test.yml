@@ -7,7 +7,7 @@ on:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,7 +20,7 @@ jobs:
           python3 -m unittest tests/test_schema.py
       - name: Install Playwright Chromium
         run: |
-          python3 -m pip install --upgrade pip playwright==1.51.0
+          python3 -m pip install --upgrade pip playwright
           python3 -m playwright install chromium --with-deps
       - name: Run packet codec and Playwright E2E suites
         run: |
