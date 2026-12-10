@@ -133,6 +133,9 @@
 .sim-play-controls{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
 .sim-play-controls button{font-size:12px;padding:4px 8px;min-block-size:30px;min-inline-size:30px}
 .sim-hop-counter{font-size:11.5px;font-weight:700;color:var(--muted);min-width:46px;text-align:center}
+.sim-diff-only{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;color:var(--muted);padding:0 4px;cursor:pointer;white-space:nowrap}
+.sim-diff-only input{accent-color:var(--accent);inline-size:13px;block-size:13px}
+.sim-link-btn{font-size:12px;padding:3px 6px!important;min-inline-size:28px!important;min-block-size:28px!important}
 .sim-phase-jumps{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding-right:6px;border-right:1px solid var(--line)}
 .phase-jump-btn{
   font-size:10.5px;
@@ -207,8 +210,34 @@
   gap:12px;
   padding:10px 12px;
 }
-#sim-topology-svg{flex:1 1 0;min-width:0;height:100%;display:flex;align-items:center;justify-content:center}
-#sim-topology-svg svg{max-width:100%;max-height:100%;width:auto;height:auto;display:block;border-radius:8px;box-shadow:0 0 0 1px var(--line),var(--shadow);background:var(--panel)}
+.sim-topo-box{
+  position:relative;
+  flex:1 1 0;
+  min-width:0;
+  height:100%;
+  display:flex;
+  overflow:hidden;
+}
+#sim-topology-svg{flex:1 1 0;min-width:0;height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;-webkit-overflow-scrolling:touch}
+#sim-topology-svg.zoomed{align-items:flex-start;justify-content:flex-start}
+#sim-topology-svg svg{max-width:100%;max-height:100%;width:auto;height:auto;display:block;border-radius:8px;box-shadow:0 0 0 1px var(--line),var(--shadow);background:var(--panel);flex-shrink:0}
+#sim-topology-svg.zoomed svg{max-width:none;max-height:none}
+.sim-topo-zoom{
+  position:absolute;
+  left:8px;
+  bottom:8px;
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  padding:2px 4px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:7px;
+  box-shadow:var(--shadow);
+  z-index:3;
+}
+.sim-topo-zoom button{font-size:14px;font-weight:700;padding:2px 6px;min-inline-size:24px;min-block-size:24px;border:0;background:transparent}
+.sim-topo-zoom span{font-size:10.5px;font-weight:700;color:var(--muted);min-width:34px;text-align:center}
 .sim-dev-node{cursor:pointer;outline:none}
 .sim-dev-node:hover rect.dev-box{stroke-width:2.4}
 .sim-dev-node.active-dev rect.dev-box{stroke:#3b82f6;stroke-width:3;filter:drop-shadow(0 0 5px #3b82f666)}
@@ -431,8 +460,10 @@ body.dark .hb[data-layer="L7"],body.dark .ha[data-layer="L7"]{background:#065f46
   .sim-phase-jumps{display:none}
   .sim-browser-card{flex:none;width:100%;max-height:96px;margin-top:4px}
   .sim-canvas-wrap{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:6px}
-  #sim-topology-svg{height:auto;flex:1;min-height:110px}
+  .sim-topo-box{flex:1;min-height:110px;width:100%}
+  #sim-topology-svg{height:100%;width:100%}
   #sim-topology-svg svg{width:100%;height:auto;max-height:none}
+  #sim-topology-svg.zoomed svg{width:auto}
   .sim-device-drawer{
     inset:0;
     width:100%;

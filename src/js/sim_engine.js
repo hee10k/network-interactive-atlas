@@ -157,7 +157,8 @@ async function runCloudVpcSimulation({ topology, devs, url, https, dstPort, meth
       { dir: 'Inbound #100', proto: `TCP ${dstPort}`, cidr: '0.0.0.0/0', action: devs.nacl.cfg.allowInbound443 ? 'ALLOW' : 'DENY' },
       { dir: 'Outbound #100', proto: 'TCP 1024-65535', cidr: '0.0.0.0/0', action: devs.nacl.cfg.allowEphemeralOutbound ? 'ALLOW' : 'DENY' }
     ],
-    conntrack: []
+    conntrack: [],
+    natTable: []
   };
 
   function addHop({ frameId, phase, direction, from, to, summaryKo, actionLog, status = 'pass', frameSpec, prevHop }) {
@@ -309,6 +310,44 @@ async function runCloudVpcSimulation({ topology, devs, url, https, dstPort, meth
   });
 
   let resp = mockBackendResponse(method, url.path, upHdrs, body, devs.vpc_api);
+  // Outbound payment API verification through Private Subnet -> NAT Gateway (SNAT EIP) -> IGW on POST /api/orders
+  if (method === 'POST' && url.path.startsWith('/api/orders')) {
+    frameSeq++;
+    const n1 = addHop({
+      frameId: frameSeq, phase: 'NAT', direction: 'req', from: 'vpc_api', to: 'natgw',
+      summaryKo: 'Private API → NAT Gateway(10.20.1.20): 외부 결제 API 호출을 위해 아웃바운드 기본 경로(0.0.0.0/0) 송출',
+      actionLog: ['Private Subnet 라우팅: 0.0.0.0/0 → NAT Gateway', '사설 IP 10.20.2.11은 공인 IP가 없어 직접 IGW 통신 불가'],
+      frameSpec: { kind: 'tcp', dstMac: devs.natgw.mac, srcMac: devs.vpc_api.mac, srcIp: devs.vpc_api.ip, dstIp: '198.51.100.99', ttl: 64, srcPort: 55200, dstPort: 443, seq: 8100, ack: 1, flags: { PSH: true, ACK: true }, http: { isResponse: false, method: 'POST', path: '/v1/pay/authorize', headers: { Host: 'pay.external.test' }, body: '{"amount":32000}' }, encryptedTls: true, tlsSeed: 0x41 }
+    });
+    if (devs.natgw.cfg.enabled === false) {
+      n1.status = 'drop';
+      n1.actionLog.push('장애! NAT Gateway 비활성화 → Private Subnet 외부 아웃바운드 차단(DROP)');
+      const errBody = JSON.stringify({ error: 'nat_gateway_disabled', message: 'NAT Gateway가 비활성화되어 Private API가 외부 결제 API에 연결할 수 없습니다.' }, null, 2);
+      resp = { status: 502, statusText: 'Bad Gateway', needsDb: false, headers: { 'Content-Type': 'application/json' }, body: errBody, preview: { title: '502 Bad Gateway (NAT GW 중단)', html: '<p class="mini-err">NAT Gateway가 비활성화되어 Private Subnet 아웃바운드 호출이 실패했습니다.</p>', cookies: [], cache: 'no-store' } };
+    } else {
+      const natEip = devs.natgw.wanIp || '198.51.100.88';
+      runtimeTables.natTable.push({ proto: 'TCP', lan: `${devs.vpc_api.ip}:55200`, wan: `${natEip}:44200`, dst: '198.51.100.99:443' });
+      addHop({
+        frameId: frameSeq, phase: 'NAT', direction: 'req', from: 'natgw', to: 'igw', status: 'modify', prevHop: n1,
+        summaryKo: `NAT Gateway → IGW: 사설 IP를 탄력적 공인 IP(${natEip})로 SNAT 변환 후 외부 송출`,
+        actionLog: [`NAT GW SNAT: ${devs.vpc_api.ip}:55200 → ${natEip}:44200`, 'TTL 64 → 63, IPv4 체크섬 재계산'],
+        frameSpec: { kind: 'tcp', dstMac: devs.igw.mac, srcMac: devs.natgw.mac, srcIp: natEip, dstIp: '198.51.100.99', ttl: 63, srcPort: 44200, dstPort: 443, seq: 8100, ack: 1, flags: { PSH: true, ACK: true }, http: { isResponse: false, method: 'POST', path: '/v1/pay/authorize', headers: { Host: 'pay.external.test' }, body: '{"amount":32000}' }, encryptedTls: true, tlsSeed: 0x41 }
+      });
+      frameSeq++;
+      const nr1 = addHop({
+        frameId: frameSeq, phase: 'NAT', direction: 'res', from: 'igw', to: 'natgw',
+        summaryKo: 'IGW → NAT Gateway: 외부 결제 API 승인 응답(200 OK) 도착',
+        actionLog: [`목적지 EIP ${natEip}:44200 → NAT Gateway로 전달`],
+        frameSpec: { kind: 'tcp', dstMac: devs.natgw.mac, srcMac: devs.igw.mac, srcIp: '198.51.100.99', dstIp: natEip, ttl: 63, srcPort: 443, dstPort: 44200, seq: 1, ack: 8200, flags: { PSH: true, ACK: true }, http: { isResponse: true, status: 200, statusText: 'OK', headers: { 'Content-Type': 'application/json' }, body: '{"approved":true}' }, encryptedTls: true, tlsSeed: 0x43 }
+      });
+      addHop({
+        frameId: frameSeq, phase: 'NAT', direction: 'res', from: 'natgw', to: 'vpc_api', status: 'modify', prevHop: nr1,
+        summaryKo: `NAT Gateway → Private API: SNAT 역변환(${natEip}:44200 → ${devs.vpc_api.ip}:55200) 완료`,
+        actionLog: [`NAT 역변환 완료 → Private Subnet ${devs.vpc_api.ip}:55200`, 'TTL 63 → 62'],
+        frameSpec: { kind: 'tcp', dstMac: devs.vpc_api.mac, srcMac: devs.natgw.mac, srcIp: '198.51.100.99', dstIp: devs.vpc_api.ip, ttl: 62, srcPort: 443, dstPort: 55200, seq: 1, ack: 8200, flags: { PSH: true, ACK: true }, http: { isResponse: true, status: 200, statusText: 'OK', headers: { 'Content-Type': 'application/json' }, body: '{"approved":true}' }, encryptedTls: true, tlsSeed: 0x43 }
+      });
+    }
+  }
   if (resp.needsDb) {
     frameSeq++;
     addHop({
@@ -531,7 +570,8 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
   const runtimeTables = {
     macTable: { ...(devs.sw.cfg.macTable || {}) },
     natTable: [],
-    conntrack: []
+    conntrack: [],
+    natTable: []
   };
 
   function addHop({ frameId, phase, direction, from, to, summaryKo, actionLog, status = 'pass', provenance, frameSpec, prevHop }) {
@@ -1052,6 +1092,84 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
     totalRtt += 42;
   }
 
+  // Check if cross-origin non-simple request requires an OPTIONS CORS Preflight (per L7-07)
+  const originHdr = Object.entries(reqHeaders).find(([k]) => k.toLowerCase() === 'origin')?.[1];
+  const isCrossOrigin = Boolean(originHdr && originHdr !== `${url.protocol}//${url.host}`);
+  const ctHdr = Object.entries(reqHeaders).find(([k]) => k.toLowerCase() === 'content-type')?.[1] || '';
+  const needsPreflight = !options.liveFetch && isCrossOrigin && (method !== 'GET' || ctHdr.toLowerCase().includes('application/json'));
+  if (needsPreflight) {
+    const preHeaders = {
+      Host: url.host,
+      Origin: originHdr,
+      'Access-Control-Request-Method': method,
+      'Access-Control-Request-Headers': 'content-type'
+    };
+    const preOut = emitClientToProxy({
+      phase: 'CORS',
+      summary: `CORS Preflight: OPTIONS ${url.path} (Origin=${originHdr})`,
+      flags: { PSH: true, ACK: true },
+      seq: seqC,
+      ack: seqS,
+      http: { isResponse: false, method: 'OPTIONS', path: url.path, headers: preHeaders, body: '' },
+      encryptedTls: https,
+      provenance: reqProvenance,
+      checkFw: options.useKeepAlive
+    });
+    if (preOut.aborted === 'ttl') {
+      return { topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, runtimeTables, responseSummary: { ok: false, status: null, statusText: 'ICMP Time Exceeded (TTL=0)', headers: {}, body: 'TTL=1 설정으로 폐기되었습니다.', rttMs: totalRtt + 4, provenance: 'simulated' }, deviceTablesAfter: devs };
+    }
+    if (preOut.aborted === 'fw') return makeFwAbortResp(preOut.action);
+    seqC += 80;
+    const preApi = [devs.api1, devs.api2].find(d => d.cfg.healthy) || devs.api1;
+    const allowOrigin = preApi.cfg.corsAllowOrigin || '';
+    const preOk = Boolean(allowOrigin && (allowOrigin === '*' || allowOrigin === originHdr));
+    const preResHeaders = preOk
+      ? { 'Access-Control-Allow-Origin': allowOrigin, 'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }
+      : { Server: 'AtlasAPI/1.0' };
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'CORS', direction: 'req', from: 'proxy', to: preApi.id, status: 'modify', prevHop: preOut.lastHop,
+      summaryKo: `L7 프록시 → ${preApi.name}: OPTIONS Preflight 전달`,
+      actionLog: [`Origin: ${originHdr}`, `Access-Control-Request-Method: ${method}`],
+      frameSpec: { kind: 'tcp', dstMac: preApi.mac, srcMac: devs.proxy.mac, srcIp: devs.proxy.ip, dstIp: preApi.ip, ttl: 64, srcPort: 48190, dstPort: 8080, seq: 2800, ack: 1, flags: { PSH: true, ACK: true }, http: { isResponse: false, method: 'OPTIONS', path: url.path, headers: preHeaders, body: '' } }
+    });
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'CORS', direction: 'res', from: preApi.id, to: 'proxy', status: preOk ? 'pass' : 'reject',
+      summaryKo: preOk ? `${preApi.name} → L7 프록시: Preflight 허용 (204 No Content · ACAO: ${allowOrigin})` : `${preApi.name} → L7 프록시: Access-Control-Allow-Origin 누락 응답`,
+      actionLog: [preOk ? `Access-Control-Allow-Origin: ${allowOrigin}` : 'Access-Control-Allow-Origin 헤더 없음'],
+      frameSpec: { kind: 'tcp', dstMac: devs.proxy.mac, srcMac: preApi.mac, srcIp: preApi.ip, dstIp: devs.proxy.ip, ttl: 64, srcPort: 8080, dstPort: 48190, seq: 1, ack: 2880, flags: { PSH: true, ACK: true }, http: { isResponse: true, status: 204, statusText: 'No Content', headers: preResHeaders, body: '' } }
+    });
+    const preFinal = emitProxyToClient({
+      phase: 'CORS',
+      summary: preOk ? 'OPTIONS Preflight 통과 (204) → 브라우저가 본 요청 POST 허용' : 'OPTIONS Preflight 응답에 ACAO 누락 → 브라우저가 본 요청(POST) 전송을 차단',
+      flags: { PSH: true, ACK: true },
+      seq: seqS,
+      ack: seqC,
+      status: preOk ? 'pass' : 'reject',
+      http: { isResponse: true, status: 204, statusText: 'No Content', headers: preResHeaders, body: '' },
+      encryptedTls: https,
+      provenance: { l2to6: 'model', l7: preOk ? 'simulated' : 'cors-blocked' }
+    });
+    seqS += 60;
+    totalRtt += 16;
+    if (!preOk) {
+      preFinal.summaryKo = '브라우저 CORS Preflight 차단: OPTIONS 응답에 Access-Control-Allow-Origin이 없어 실제 POST 요청을 보내지 않고 중단했습니다.';
+      preFinal.actionLog.push(`요청 Origin: ${originHdr}`, 'Preflight(OPTIONS) 실패 → 실제 POST /api/orders 미전송');
+      return {
+        topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, runtimeTables,
+        responseSummary: {
+          ok: false, status: null, statusText: 'CORS Blocked (OPTIONS Preflight Failed)',
+          headers: preResHeaders,
+          body: `교차 출처(${originHdr})의 ${method} + JSON 요청을 보내기 전 브라우저가 먼저 OPTIONS Preflight를 보냈으나, 서버 응답에 Access-Control-Allow-Origin 헤더가 없어 본 요청 전송이 차단되었습니다. 우측 API 서버 패널에서 CORS 허용을 "*"로 복구해 보세요.`,
+          rttMs: totalRtt, provenance: 'cors-blocked',
+          browserPreview: { title: 'CORS Preflight Blocked (OPTIONS)', html: `<p class="mini-err">브라우저의 <code>OPTIONS ${url.path}</code> Preflight 검사에서 <code>Access-Control-Allow-Origin</code> 누락으로 차단되었습니다.</p>`, cookies: [], cache: 'none' }
+        },
+        deviceTablesAfter: devs
+      };
+    }
+  }
+
   const httpReqOut = emitClientToProxy({
     phase: 'HTTP',
     summary: `${devs.inet.cfg.dropOnce ? '[Fast Retransmit] ' : linkMtu < 1500 ? '[PMTUD 축소 재전송] ' : ''}${https ? 'HTTPS(암호화) ' : 'HTTP '}${method} ${url.path}`,
@@ -1234,10 +1352,9 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
   });
   totalRtt += 16;
 
-  // Check simulated CORS block when cross-origin Origin header is present and ACAO missing
-  const originHdr = Object.entries(reqHeaders).find(([k]) => k.toLowerCase() === 'origin')?.[1];
+  // Check simulated CORS block when cross-origin Origin header is present and ACAO missing (simple GET)
   const acao = resp.headers['Access-Control-Allow-Origin'];
-  if (originHdr && originHdr !== `${url.protocol}//${url.host}` && (!acao || (acao !== '*' && acao !== originHdr))) {
+  if (isCrossOrigin && (!acao || (acao !== '*' && acao !== originHdr))) {
     finalResHop.status = 'reject';
     finalResHop.phase = 'CORS';
     finalResHop.provenance = { l2to6: 'model', l7: 'cors-blocked' };
@@ -1253,6 +1370,76 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
       },
       deviceTablesAfter: devs
     };
+  }
+
+  // Browser automatic 301 redirect follow: GET /old-shop (301) -> GET /products (200 OK) over Keep-Alive
+  if (reqSpec.tab === 'browser' && resp.status === 301 && resp.headers.Location) {
+    const nextUrl = parseUrlSafe(resp.headers.Location, https);
+    const nextPath = nextUrl.path || '/products';
+    seqS += 120;
+    const redirReq = emitClientToProxy({
+      phase: 'HTTP',
+      summary: `[301 리다이렉트 자동 이동] ${https ? 'HTTPS ' : 'HTTP '}GET ${nextPath}`,
+      flags: { PSH: true, ACK: true },
+      seq: seqC,
+      ack: seqS,
+      http: { isResponse: false, method: 'GET', path: nextPath, headers: { ...reqHeaders, Host: nextUrl.host }, body: '' },
+      encryptedTls: https,
+      provenance: reqProvenance
+    });
+    seqC += 100;
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'HTTP', direction: 'req', from: 'proxy', to: targetApi.id, status: 'modify', prevHop: redirReq.lastHop,
+      summaryKo: `L7 프록시 → ${targetApi.name}: 리다이렉트 목적지 GET ${nextPath} 전달`,
+      actionLog: [`Location 헤더(${resp.headers.Location}) 추적 완료`],
+      frameSpec: { kind: 'tcp', dstMac: targetApi.mac, srcMac: devs.proxy.mac, srcIp: devs.proxy.ip, dstIp: targetApi.ip, ttl: 64, srcPort: 48200, dstPort: 8080, seq: 3120, ack: 100, flags: { PSH: true, ACK: true }, http: { isResponse: false, method: 'GET', path: nextPath, headers: upstreamHeaders, body: '' }, encryptedTls: internalTls, tlsSeed: 0x35 }
+    });
+    resp = mockBackendResponse('GET', nextPath, upstreamHeaders, '', targetApi);
+    if (resp.needsDb && devs.db.cfg.healthy) {
+      frameSeq++;
+      addHop({
+        frameId: frameSeq, phase: 'DB', direction: 'req', from: targetApi.id, to: 'db',
+        summaryKo: `${targetApi.name} → PostgreSQL DB(:5432): 리다이렉트 목적지 SQL 조회`,
+        actionLog: [resp.sql],
+        frameSpec: { kind: 'tcp', dstMac: devs.db.mac, srcMac: targetApi.mac, srcIp: targetApi.ip, dstIp: devs.db.ip, ttl: 64, srcPort: 52100, dstPort: 5432, seq: 7000, ack: 9000, flags: { PSH: true, ACK: true }, sql: resp.sql }
+      });
+      frameSeq++;
+      addHop({
+        frameId: frameSeq, phase: 'DB', direction: 'res', from: 'db', to: targetApi.id,
+        summaryKo: `PostgreSQL DB → ${targetApi.name}: SQL 조회 결과 반환`,
+        actionLog: ['SQL 실행 완료'],
+        frameSpec: { kind: 'tcp', dstMac: targetApi.mac, srcMac: devs.db.mac, srcIp: devs.db.ip, dstIp: targetApi.ip, ttl: 64, srcPort: 5432, dstPort: 52100, seq: 9000, ack: 7060, flags: { PSH: true, ACK: true }, sql: 'ROW_RESULT OK (2 rows)' }
+      });
+      totalRtt += 8;
+    }
+    frameSeq++;
+    addHop({
+      frameId: frameSeq, phase: 'HTTP', direction: 'res', from: targetApi.id, to: 'proxy',
+      summaryKo: `${targetApi.name} → L7 프록시: HTTP ${resp.status} ${resp.statusText} (리다이렉트 최종 응답)`,
+      actionLog: [`301 → ${resp.status} 리다이렉트 최종 응답`],
+      frameSpec: { kind: 'tcp', dstMac: devs.proxy.mac, srcMac: targetApi.mac, srcIp: targetApi.ip, dstIp: devs.proxy.ip, ttl: 64, srcPort: 8080, dstPort: 48200, seq: 100, ack: 3220, flags: { PSH: true, ACK: true }, http: { isResponse: true, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body }, encryptedTls: internalTls, tlsSeed: 0x39 }
+    });
+    emitProxyToClient({
+      phase: 'HTTP',
+      summary: `HTTP ${resp.status} ${resp.statusText} (301 → 200 리다이렉트 완료)`,
+      flags: { PSH: true, ACK: true },
+      seq: seqS,
+      ack: seqC,
+      http: { isResponse: true, status: resp.status, statusText: resp.statusText, headers: resp.headers, body: resp.body },
+      encryptedTls: https
+    });
+    if (resp.preview) {
+      resp = {
+        ...resp,
+        preview: {
+          ...resp.preview,
+          title: `301 → 200 자동 이동 · ${resp.preview.title}`,
+          html: `<p style="font-size:11px;color:var(--accent);margin:0 0 5px">↪ <code>/old-shop</code> (301) → <code>${nextPath}</code> (200 OK)</p>` + resp.preview.html
+        }
+      };
+    }
+    totalRtt += 18;
   }
 
   // Stage 6: TCP FIN when Keep-Alive is disabled

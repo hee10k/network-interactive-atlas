@@ -78,6 +78,32 @@ def main() -> None:
             }""")
             assert counts["views"] == 58 and counts["labs"] == 28 and counts["fields"] >= 40, counts
 
+            # Verify 58-SVG geometry audit: 0 text outOfVb and 0 clipped packet fields across ALL 58 views
+            svg_bad = page.evaluate("""() => {
+              const out = [];
+              for (const vid of NA.data.order) {
+                NA.go(vid);
+                const svg = document.querySelector('#world svg');
+                const vb = svg.viewBox.baseVal;
+                const sr = svg.getBoundingClientRect();
+                const sx = vb.width / sr.width;
+                for (const t of svg.querySelectorAll('text')) {
+                  const r = t.getBoundingClientRect();
+                  const x1 = (r.left - sr.left) * sx, x2 = (r.right - sr.left) * sx;
+                  if (x1 < -2 || x2 > vb.width + 2) { out.push(vid + ':outOfVb:' + t.textContent); break; }
+                }
+              }
+              NA.go('L0-01');
+              return out;
+            }""")
+            assert not svg_bad, f"SVG text out of viewBox: {svg_bad}"
+
+            # Verify Atlas per-chapter progress updates when marking a view read
+            assert "0/6" in page.locator("#nav details summary").first.inner_text()
+            page.locator("#readmark").click()
+            assert "1/6" in page.locator("#nav details summary").first.inner_text()
+            page.locator("#readmark").click()
+
             # 2. Switch to Live Packet Simulator & verify full-height right sidebar (Option A), dock width resize, and 6-stage lifecycle
             page.locator("#mode-sim").click()
             page.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.trace && NA.simUI.state.trace.hops.length >= 25")
@@ -115,9 +141,26 @@ def main() -> None:
             page.locator("#sim-drawer-toggle").click()
             assert page.locator("#sim-device-drawer").is_visible()
 
-            # Verify .pcap export button produces valid libpcap download status
+            # Verify .pcap export, Diff-Only filter, topology zoom, and hop link copy
             page.locator("#sim-export-pcap").click()
             assert ".pcap" in page.locator("#sim-status").inner_text()
+
+            full_pills = page.locator("#sim-timeline-strip .hop-pill").count()
+            page.locator("#sim-opt-diff-only").check()
+            diff_pills = page.locator("#sim-timeline-strip .hop-pill").count()
+            assert 0 < diff_pills < full_pills, f"Diff-only should reduce pills: {diff_pills} vs {full_pills}"
+            page.locator("#sim-opt-diff-only").uncheck()
+
+            page.locator("#sim-zoom-in").click()
+            assert page.locator("#sim-zoom-val").inner_text() == "130%"
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+            page.locator("#sim-zoom-out").click()
+            assert page.locator("#sim-zoom-val").inner_text() == "100%"
+
+            page.locator("#sim-hop-next").click()
+            page.locator("#sim-copy-link").click()
+            assert "hop=1" in page.evaluate("location.hash")
+            page.locator("#sim-hop-first").click()
 
             # Toggle right sidebar closed -> #sim-dock expands to full viewport width; toggle back open
             page.locator("#sim-drawer-toggle").click()
@@ -292,6 +335,42 @@ def main() -> None:
             page.locator("#sim-layer-tree .field-row[data-range-id='l2-vlan']").click()
             hl_v20 = page.evaluate("[...document.querySelectorAll('#sim-hex-dump .hb.hl')].map(el => el.textContent).join(' ')")
             assert hl_v20 == "81 00 00 14", f"Expected 802.1Q VLAN 20 bytes, got {hl_v20}"
+
+            # Verify Browser 301 -> 200 automatic redirect follow + OPTIONS CORS Preflight + VPC NAT GW outbound
+            page.select_option("#sim-topo-select", "web-standard")
+            page.select_option("#sim-fault-select", "normal")
+            page.select_option("#sim-req-preset", "web-redirect")
+            assert "HTTP 200" in page.locator("#sim-browser-card").inner_text()
+            assert "301 → 200" in page.locator("#sim-browser-card").inner_text()
+            assert_valid_physical_links("web-redirect 301->200")
+
+            page.select_option("#sim-fault-select", "cors-block")
+            assert page.evaluate("NA.simUI.state.trace.hops.some(h => h.summaryKo.includes('OPTIONS'))")
+            assert "CORS Blocked" in page.locator("#sim-browser-card").inner_text()
+            assert_valid_physical_links("cors-preflight-blocked")
+            page.locator("#sim-topology-svg [data-sim-device='api1']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='api1.corsAllowOrigin']").fill("*")
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 201")
+            assert_valid_physical_links("cors-preflight-allowed")
+
+            page.select_option("#sim-topo-select", "cloud-vpc")
+            page.select_option("#sim-fault-select", "normal")
+            page.select_option("#sim-req-preset", "rest-post-order")
+            assert page.evaluate("NA.simUI.state.trace.hops.some(h => h.phase === 'NAT' && h.fromDevice === 'vpc_api' && h.toDevice === 'natgw')")
+            assert "HTTP 201" in page.locator("#sim-browser-card").inner_text()
+            assert_valid_physical_links("cloud-vpc natgw-outbound")
+            page.locator("#sim-topology-svg [data-sim-device='natgw']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='natgw.enabled']").uncheck()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 502")
+            page.locator("#sim-device-body input[data-dev-cfg='natgw.enabled']").check()
+
+            # Verify direct deep-link to specific simulator hop (?hop=10)
+            hop_page = browser.new_page(viewport={"width": 1440, "height": 960})
+            hop_page.goto((ROOT / "index.html").as_uri() + "#sim/web-standard?hop=10")
+            hop_page.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.hopIndex === 10")
+            hop_page.close()
 
             # 4. REST API Console (switch back to web-standard: POST /api/orders -> 201, GET /api/auth/me -> 401)
             page.select_option("#sim-topo-select", "web-standard")

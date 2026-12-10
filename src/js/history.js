@@ -8,6 +8,7 @@ function buildHash() {
     const params = new URLSearchParams();
     if (s.faultId && s.faultId !== 'normal') params.set('fault', s.faultId);
     if (s.consoleTab && s.consoleTab !== 'browser') params.set('tab', s.consoleTab);
+    if (Number.isInteger(s.hop) && s.hop > 0) params.set('hop', String(s.hop));
     const qs = params.toString();
     return '#sim/' + encodeURIComponent(s.topologyId) + (qs ? '?' + qs : '');
   }
@@ -27,7 +28,8 @@ function parseHash(hash = location.hash) {
       mode: 'sim',
       topologyId: topoId || data.topologies.defaultTopology,
       faultId: params.get('fault') || 'normal',
-      consoleTab: params.get('tab') === 'rest' ? 'rest' : 'browser'
+      consoleTab: params.get('tab') === 'rest' ? 'rest' : 'browser',
+      hop: Math.max(0, parseInt(params.get('hop') || '0', 10) || 0)
     };
   }
   const rest = clean.startsWith('atlas/') ? clean.slice(6) : clean;

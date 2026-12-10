@@ -229,15 +229,23 @@ def render_sequence(view: dict[str, Any], rels: list[dict[str, Any]]) -> str:
     steps = view["steps"]
     col_w = 228
     margin_x = 48
-    total_w = margin_x * 2 + max(2, len(participants)) * col_w
+    centers = [margin_x + i * col_w + col_w / 2 for i in range(len(participants))]
+    base_w = margin_x * 2 + max(2, len(participants)) * col_w
+    extra_w = base_w
+    for i, (a, b, label) in enumerate(steps):
+        if a == b:
+            rel = rels[i] if i < len(rels) else {}
+            label_ko = _trim(rel.get("labelKo") or label, 42)
+            # Estimate pixel width generously for Hangul + ASCII characters
+            est_px = sum(12.2 if ord(ch) > 127 else 7.2 for ch in label_ko)
+            extra_w = max(extra_w, int(centers[a] + 76 + est_px + 28))
+    total_w = extra_w
     top_y = 28
     box_h = 50
     row_h = 66
     start_y = top_y + box_h + 44
     total_h = start_y + len(steps) * row_h + 42
     out: list[str] = []
-
-    centers = [margin_x + i * col_w + col_w / 2 for i in range(len(participants))]
 
     for cx in centers:
         out.append(

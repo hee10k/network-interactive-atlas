@@ -21,17 +21,18 @@ function renderNav() {
     const v = viewsById[id];
     (groups[v.part] ??= []).push(v);
   }
-  $('nav').innerHTML = Object.entries(groups).map(([part, vs]) =>
-    `<details open><summary>${esc(part)} · ${vs.length}</summary>` +
-    vs.map(v =>
-      `<button type="button" class="navitem ${v.id === state.view.id ? 'active' : ''}" data-go="${v.id}" ${v.id === state.view.id ? 'aria-current="page"' : ''}>` +
-      `<span class="id">${v.id}</span><span>${esc(v.title)}</span>` +
-      (labsByView[v.id] ? `<span class="lab-tag">${state.completedLabs.has(v.id) ? '실습✓' : '실습'}</span>` : '') +
-      (state.read.has(v.id) ? '<span class="done" title="도식 읽음" aria-label="읽음">✓</span>' : '') +
-      '</button>'
-    ).join('') +
-    '</details>'
-  ).join('');
+  $('nav').innerHTML = Object.entries(groups).map(([part, vs]) => {
+    const doneInPart = vs.filter(v => state.read.has(v.id)).length;
+    return `<details open><summary>${esc(part)} · ${doneInPart}/${vs.length}</summary>` +
+      vs.map(v =>
+        `<button type="button" class="navitem ${v.id === state.view.id ? 'active' : ''}" data-go="${v.id}" ${v.id === state.view.id ? 'aria-current="page"' : ''}>` +
+        `<span class="id">${v.id}</span><span>${esc(v.title)}</span>` +
+        (labsByView[v.id] ? `<span class="lab-tag">${state.completedLabs.has(v.id) ? '실습✓' : '실습'}</span>` : '') +
+        (state.read.has(v.id) ? '<span class="done" title="도식 읽음" aria-label="읽음">✓</span>' : '') +
+        '</button>'
+      ).join('') +
+      '</details>';
+  }).join('');
   const labTotal = data.labs.length;
   const labDone = data.labs.filter(l => state.completedLabs.has(l.view)).length;
   $('progress').textContent = `${data.order.filter(id => state.read.has(id)).length}/${data.order.length} · 실습 ${labDone}/${labTotal}`;

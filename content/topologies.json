@@ -125,8 +125,8 @@
         },
         {
           "id": "natgw", "name": "NAT Gateway", "role": "Private 아웃바운드 SNAT", "layer": "L3",
-          "ip": "10.20.1.20", "mac": "02:20:01:00:00:20", "x": 416, "y": 274, "w": 132, "h": 80, "atlasView": "SEC-04",
-          "desc": "Private Subnet의 서버가 패키지 설치나 외부 API 호출을 위해 인터넷으로 나갈 때 SNAT를 제공하는 아웃바운드 전용 게이트웨이입니다.",
+          "ip": "10.20.1.20", "wanIp": "198.51.100.88", "mac": "02:20:01:00:00:20", "x": 416, "y": 274, "w": 132, "h": 80, "atlasView": "SEC-04",
+          "desc": "Private Subnet의 서버가 외부 결제 API 호출이나 패키지 설치를 위해 인터넷으로 나갈 때 EIP(198.51.100.88)로 SNAT를 제공하는 아웃바운드 전용 게이트웨이입니다.",
           "defaults": {"enabled": true}
         },
         {
@@ -148,7 +148,8 @@
         {"id": "nacl-alb", "from": "nacl", "to": "alb", "label": "SG :443"},
         {"id": "alb-api", "from": "alb", "to": "vpc_api", "label": "Private :8080"},
         {"id": "api-rds", "from": "vpc_api", "to": "rds", "label": "SQL :5432"},
-        {"id": "api-natgw", "from": "vpc_api", "to": "natgw", "label": "Outbound 0.0.0.0/0"}
+        {"id": "api-natgw", "from": "vpc_api", "to": "natgw", "label": "Outbound 0.0.0.0/0"},
+        {"id": "natgw-igw", "from": "natgw", "to": "igw", "label": "SNAT EIP"}
       ]
     },
     {

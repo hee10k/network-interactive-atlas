@@ -33,7 +33,8 @@ const state = {
   simState: {
     topologyId: raw.topologies.defaultTopology || 'web-standard',
     faultId: 'normal',
-    consoleTab: 'browser'
+    consoleTab: 'browser',
+    hop: 0
   }
 };
 
