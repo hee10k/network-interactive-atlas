@@ -304,11 +304,12 @@ function init() {
     document.body.classList.toggle('dark', state.dark);
     $('theme').setAttribute('aria-pressed', String(state.dark));
     saveStore('dark', state.dark);
+    window.NA.simUI?.refreshTheme?.();
   };
   $('help').onclick = () => modal(
     'Network Atlas 사용법',
     '<p><b>아틀라스 지도 모드</b>: 휠·핀치 확대, 드래그 이동, 항목·연결선·패킷 필드 클릭으로 해설을 봅니다. 키보드 <code>[</code> / <code>]</code>로 이전·다음 도식을 넘기고, <code>/</code>로 검색합니다.</p>' +
-    '<p><b>라이브 패킷 시뮬레이터 모드</b>: 브라우저 주소창 또는 REST API 클라이언트에서 요청을 보내면 ARP→DNS→TCP→TLS→HTTP→DB 전 과정이 홉별 Diff와 실제 Hex/ASCII 바이트 덤프로 시각화됩니다. 장비를 클릭해 규칙을 바꾸고 장애를 직접 복구해 보세요.</p>'
+    '<p><b>라이브 패킷 시뮬레이터 모드</b>: 브라우저 주소창 또는 REST API 클라이언트에서 요청을 보내면 ARP→DNS→TCP→TLS→HTTP→DB→FIN 전 과정이 홉별 Diff와 실제 Hex/ASCII 바이트 덤프로 시각화됩니다. 키보드 <code>←</code> / <code>→</code>(이전·다음 홉), <code>Space</code>(자동 재생), <code>Esc</code>(우측 장비 패널 닫기)와 <code>⬇ .pcap 저장</code>(Wireshark 열기)을 지원합니다.</p>'
   );
 
   // Panel & toolbar buttons
@@ -436,8 +437,16 @@ function init() {
   });
 
   document.addEventListener('keydown', e => {
-    if (dlg.open || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) || e.metaKey || e.ctrlKey) return;
+    const isEditable = e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(e.target.type));
+    if (dlg.open || isEditable || e.metaKey || e.ctrlKey) return;
     if (e.key === '/') { e.preventDefault(); openSearch(); return; }
+    if (state.mode === 'sim') {
+      if (e.key === 'ArrowLeft') { e.preventDefault(); window.NA.simUI?.stepHop?.(-1); }
+      else if (e.key === 'ArrowRight') { e.preventDefault(); window.NA.simUI?.stepHop?.(1); }
+      else if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'INPUT') { e.preventDefault(); window.NA.simUI?.togglePlay?.(); }
+      else if (e.key === 'Escape' && window.NA.simUI?.state?.drawerOpen) { e.preventDefault(); window.NA.simUI?.setDrawerOpen?.(false); }
+      return;
+    }
     if (state.mode !== 'atlas') return;
     if (e.key === 'Escape') {
       if (innerWidth <= 720 && !shell.classList.contains('hide-side')) { shell.classList.add('hide-side'); syncPanelAria(); $('menu')?.focus(); }

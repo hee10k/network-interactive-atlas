@@ -41,7 +41,7 @@
           "id": "inet", "name": "인터넷 라우터", "role": "L3 백본 라우팅 · TTL-1", "layer": "L3",
           "ip": "198.51.100.1", "egressIp": "203.0.113.1", "mac": "02:cc:dd:00:02:01", "egressMac": "02:dd:ee:00:03:01", "x": 452, "y": 220, "w": 152, "h": 82, "atlasView": "L3-04",
           "desc": "ISP·백본 구간에서 목적지 IP의 최장 접두사(LPM)를 보고 다음 라우터로 패킷을 전달하며, TTL이 0이 되면 ICMP Time Exceeded를 반환합니다.",
-          "defaults": {"routes": [{"cidr": "203.0.113.0/24", "nextHop": "203.0.113.10", "iface": "eth1"}, {"cidr": "198.51.100.0/24", "nextHop": "198.51.100.25", "iface": "eth0"}]}
+          "defaults": {"linkMtu": 1500, "allowIcmpFragNeeded": true, "dropOnce": false, "routes": [{"cidr": "203.0.113.0/24", "nextHop": "203.0.113.10", "iface": "eth1"}, {"cidr": "198.51.100.0/24", "nextHop": "198.51.100.25", "iface": "eth0"}]}
         },
         {
           "id": "fw", "name": "경계 방화벽", "role": "L3/L4 ACL · DNAT", "layer": "L4",
@@ -212,7 +212,9 @@
     {"id": "cors-block", "name": "장애 6: 브라우저 CORS 정책 차단", "topology": "web-standard", "summary": "다른 출처(https://app.other.test)의 요청에 서버가 Access-Control-Allow-Origin 헤더를 내려 주지 않아 브라우저가 L7에서 응답을 차단합니다.", "overrides": {"api1": {"corsAllowOrigin": ""}, "api2": {"corsAllowOrigin": ""}}, "options": {"useArpCache": true, "useDnsCache": true, "tab": "rest", "method": "POST", "path": "/api/orders", "origin": "https://app.other.test"}},
     {"id": "arp-miss", "name": "장애 7: 게이트웨이 ARP 무응답 (L2 단절)", "topology": "web-standard", "summary": "ARP 캐시가 비어 있고 게이트웨이가 ARP 요청에 응답하지 않아 이더넷 프레임 자체를 완성하지 못합니다.", "overrides": {"nat": {"arpRespond": false}}, "options": {"useArpCache": false}},
     {"id": "vpc-nacl-ephemeral", "name": "장애 8 (VPC): Stateless NACL 아웃바운드 임시포트 차단", "topology": "cloud-vpc", "summary": "AWS/클라우드 VPC 단골 장애! NACL 인바운드 443은 열었지만 Stateless NACL의 아웃바운드 임시포트(1024-65535)를 막아 응답 패킷만 서브넷 출구에서 DROP됩니다.", "overrides": {"nacl": {"allowEphemeralOutbound": false}}, "options": {"https": true}},
-    {"id": "vlan-trunk-mismatch", "name": "장애 9 (VLAN): Trunk 포트 VLAN 10 허용 누락", "topology": "vlan-dmz", "summary": "L2 액세스 스위치의 Trunk 포트에서 VLAN 10 허용 목록이 빠져 802.1Q 태그 프레임이 L3 코어 스위치로 넘어가지 못합니다.", "overrides": {"acc_sw": {"trunkAllowVlan10": false}}, "options": {"https": true}}
+    {"id": "vlan-trunk-mismatch", "name": "장애 9 (VLAN): Trunk 포트 VLAN 10 허용 누락", "topology": "vlan-dmz", "summary": "L2 액세스 스위치의 Trunk 포트에서 VLAN 10 허용 목록이 빠져 802.1Q 태그 프레임이 L3 코어 스위치로 넘어가지 못합니다.", "overrides": {"acc_sw": {"trunkAllowVlan10": false}}, "options": {"https": true}},
+    {"id": "mtu-blackhole", "name": "장애 10: MTU Black Hole (DF=1 · ICMP Type 3 Code 4 차단)", "topology": "web-standard", "summary": "작은 ARP·DNS·TCP 핸드셰이크는 성공하지만, ISP 터널 링크 MTU(1400B)보다 큰 DF=1 데이터 패킷이 폐기되고 ICMP Fragmentation Needed까지 차단되어 연결이 멈춥니다.", "overrides": {"inet": {"linkMtu": 1400, "allowIcmpFragNeeded": false}}, "options": {"tab": "browser", "useArpCache": true, "useDnsCache": true, "https": true}},
+    {"id": "tcp-retransmit", "name": "장애 11: TCP 패킷 손실 · Fast Retransmit (3× Dup ACK)", "topology": "web-standard", "summary": "혼잡한 ISP 구간에서 HTTP 데이터 세그먼트 1개가 유실된 뒤, 3× Dup ACK 수신과 즉시 재전송(Fast Retransmit)으로 TCP가 스스로 복구하는 과정을 관찰합니다.", "overrides": {"inet": {"dropOnce": true}}, "options": {"tab": "browser", "useArpCache": true, "useDnsCache": true, "https": true}}
   ],
   "requestPresets": [
     {"id": "web-products", "label": "브라우저: 쇼핑몰 상품 페이지", "tab": "browser", "url": "https://shop.example.test/products", "method": "GET", "headers": "Accept: text/html, application/json\nUser-Agent: AtlasBrowser/1.0", "body": ""},

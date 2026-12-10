@@ -64,7 +64,7 @@ class SchemaAndSvgTest(unittest.TestCase):
         topos = data["topologies"]["topologies"]
         faults = data["topologies"]["faultPresets"]
         self.assertEqual([t["id"] for t in topos], ["web-standard", "cloud-vpc", "vlan-dmz"])
-        self.assertEqual(len(faults), 10)  # normal + 9 faults
+        self.assertEqual(len(faults), 12)  # normal + 11 faults
 
 
 if __name__ == "__main__":

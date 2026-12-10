@@ -69,6 +69,20 @@ def main() -> None:
           });
           const vlanTpid = (vlanFrame.bytes[12] << 8) | vlanFrame.bytes[13];
 
+          // 4. Verify libpcap binary export (magic 0xa1b2c3d4, LINKTYPE_ETHERNET=1, exact payload) & ICMP Type 3 Code 4 MTU
+          const icmpMtu = c.buildFrame({
+            kind: 'icmp', dstMac: '02:aa:bb:00:01:10', srcMac: '02:cc:dd:00:02:01',
+            srcIp: '198.51.100.1', dstIp: '192.168.1.10', ttl: 64,
+            icmp: { type: 3, code: 4, nextHopMtu: 1400, info: 'Frag Needed' }
+          });
+          const pcap = c.exportPcap([{ bytes: frame.bytes }, { bytes: icmpMtu.bytes }]);
+          const dv = new DataView(pcap.buffer);
+          const pcapMagic = dv.getUint32(0, true);
+          const pcapLink = dv.getUint32(20, true);
+          const pkt1Len = dv.getUint32(24 + 8, true);
+          const pkt2Off = 24 + 16 + pkt1Len;
+          const pkt2Len = dv.getUint32(pkt2Off + 8, true);
+
           return {
             ipVerify,
             tcpVerify,
@@ -78,7 +92,11 @@ def main() -> None:
             badDecRanges: badDecRanges.length,
             changedIds,
             vlanTpid,
-            vlanLen: vlanFrame.bytes.length
+            vlanLen: vlanFrame.bytes.length,
+            pcapMagic,
+            pcapLink,
+            pcapLenMatch: pkt1Len === frame.bytes.length && pkt2Len === icmpMtu.bytes.length && pcap.length === pkt2Off + 16 + pkt2Len,
+            icmpMtuRange: icmpMtu.ranges.find(r => r.id === 'icmp-mtu')?.value || ''
           };
         }""")
         browser.close()
@@ -90,6 +108,8 @@ def main() -> None:
         for expected in ["l2-dst-mac", "l2-src-mac", "l3-ttl", "l3-csum", "l3-src", "l4-sport"]:
             assert expected in res["changedIds"], res
         assert res["vlanTpid"] == 0x8100 and res["vlanLen"] == 18 + 28, res
+        assert res["pcapMagic"] == 0xA1B2C3D4 and res["pcapLink"] == 1 and res["pcapLenMatch"], res
+        assert "1400" in res["icmpMtuRange"], res
         print("Packet codec verified OK:", res)
 
 

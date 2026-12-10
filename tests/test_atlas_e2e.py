@@ -92,6 +92,33 @@ def main() -> None:
             assert abs(layout_open["viewH"] - layout_open["drawerH"]) <= 2, f"Drawer not full height: {layout_open}"
             assert layout_open["drawerW"] >= 300 and abs(layout_open["dockW"] + layout_open["drawerW"] - layout_open["winW"]) <= 2, f"Dock width mismatch when open: {layout_open}"
 
+            # Verify Hex dump ASCII fits without horizontal overflow at 1440px even with right sidebar open, and conntrack table fits inside drawer
+            hex_fit = page.evaluate("""() => {
+              const dump = document.querySelector('#sim-hex-dump');
+              const drawer = document.querySelector('#sim-device-body');
+              return { hexOverflow: dump.scrollWidth > dump.clientWidth + 2, drawerOverflow: drawer.scrollWidth > drawer.clientWidth + 2 };
+            }""")
+            assert not hex_fit["hexOverflow"], f"Hex dump overflows horizontally at 1440px: {hex_fit}"
+            assert not hex_fit["drawerOverflow"], f"Device drawer overflows horizontally: {hex_fit}"
+
+            # Verify simulator keyboard shortcuts (ArrowRight, ArrowLeft, Escape closing drawer) & Auto-Follow hop device toggle
+            page.locator("#sim-follow-hop").check()
+            page.keyboard.press("ArrowRight")
+            assert page.evaluate("NA.simUI.state.hopIndex") == 1
+            assert page.evaluate("NA.simUI.state.selectedDeviceId") == "sw"
+            page.keyboard.press("ArrowLeft")
+            assert page.evaluate("NA.simUI.state.hopIndex") == 0
+            assert page.evaluate("NA.simUI.state.selectedDeviceId") == "pc"
+            page.locator("#sim-follow-hop").uncheck()
+            page.keyboard.press("Escape")
+            assert page.locator("#sim-device-drawer").is_hidden()
+            page.locator("#sim-drawer-toggle").click()
+            assert page.locator("#sim-device-drawer").is_visible()
+
+            # Verify .pcap export button produces valid libpcap download status
+            page.locator("#sim-export-pcap").click()
+            assert ".pcap" in page.locator("#sim-status").inner_text()
+
             # Toggle right sidebar closed -> #sim-dock expands to full viewport width; toggle back open
             page.locator("#sim-drawer-toggle").click()
             assert page.locator("#sim-device-drawer").is_hidden()
@@ -157,6 +184,8 @@ def main() -> None:
                 ("arp-miss", "web-standard", "ARP Timeout"),
                 ("vpc-nacl-ephemeral", "cloud-vpc", "NACL Outbound"),
                 ("vlan-trunk-mismatch", "vlan-dmz", "trunk-v10"),
+                ("mtu-blackhole", "web-standard", "MTU Black Hole"),
+                ("tcp-retransmit", "web-standard", "HTTP 200"),
             ]
             for fid, expected_topo, needle in expected_faults:
                 page.select_option("#sim-fault-select", fid)
@@ -164,6 +193,22 @@ def main() -> None:
                 assert page.evaluate("NA.simUI.state.topology.id") == expected_topo, f"{fid}: wrong topo"
                 assert needle in page.locator("#sim-browser-card").inner_text(), f"{fid}: missing {needle}"
                 assert_valid_physical_links(f"fault:{fid}")
+
+            # Verify MTU Black Hole live recovery via Internet Router drawer (allow ICMP Type 3 Code 4 -> PMTUD -> HTTP 200)
+            page.select_option("#sim-fault-select", "mtu-blackhole")
+            assert "MTU Black Hole" in page.locator("#sim-browser-card").inner_text()
+            page.locator("#sim-topology-svg [data-sim-device='inet']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='inet.allowIcmpFragNeeded']").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
+            assert page.evaluate("NA.simUI.state.trace.hops.some(h => h.phase === 'ICMP')")
+            assert_valid_physical_links("mtu-blackhole pmtud-recovered")
+
+            # Verify TCP Retransmit fault contains both dropped segment and Fast Retransmit recovery
+            page.select_option("#sim-fault-select", "tcp-retransmit")
+            assert page.evaluate("NA.simUI.state.trace.hops.some(h => h.phase === 'TCP' && h.status === 'drop')")
+            assert page.evaluate("NA.simUI.state.trace.hops.some(h => h.summaryKo.includes('Fast Retransmit'))")
+            assert_valid_physical_links("tcp-retransmit")
 
             # 3a. Live recovery on web-standard (fw-block-443 -> REJECT check -> enable 443 -> HTTP 200)
             page.locator("#sim-tab-browser").click()

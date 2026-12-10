@@ -954,9 +954,107 @@ async function runSimulation({ topology, faultPreset, manualOverrides, reqSpec, 
 
   // Stage 5: HTTP Request / Response (re-check FW when Keep-Alive skipped TCP SYN)
   const reqProvenance = options.liveFetch ? { l2to6: 'model', l7: liveResult?.corsBlocked ? 'cors-blocked' : 'live-fetch' } : { l2to6: 'model', l7: 'simulated' };
+
+  // Optional Fault 10: Path MTU Black Hole (small packets passed, large DF=1 payload hits narrow ISP link MTU < 1500)
+  const linkMtu = Number(devs.inet.cfg.linkMtu) || 1500;
+  if (linkMtu < 1500) {
+    frameSeq++;
+    const initTtl = Number(devs.pc.cfg.initialTtl) || 64;
+    const m1 = addHop({
+      frameId: frameSeq, phase: 'HTTP', direction: 'req', from: 'pc', to: 'sw', provenance: reqProvenance,
+      summaryKo: `PC → L2 스위치: 대용량 DF=1 데이터 패킷 송신 (1480B > 중간 링크 MTU ${linkMtu}B)`,
+      actionLog: [`IPv4 DF=1 (Don't Fragment), 패킷 크기 1480B (MSS 1440B)`],
+      frameSpec: { kind: 'tcp', dstMac: devs.nat.mac, srcMac: devs.pc.mac, srcIp: devs.pc.ip, dstIp: resolvedIp, ttl: initTtl, srcPort: clientSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: { ...reqHeaders, 'X-Payload-Sim': '1480B-DF1' }, body }, encryptedTls: https }
+    });
+    const m2 = addHop({
+      frameId: frameSeq, phase: 'HTTP', direction: 'req', from: 'sw', to: 'nat', provenance: reqProvenance, prevHop: m1,
+      summaryKo: 'L2 스위치 → L3 NAT 라우터: 1480B DF=1 프레임 전달',
+      actionLog: ['LAN MTU 1500B 정상 통과'],
+      frameSpec: { kind: 'tcp', dstMac: devs.nat.mac, srcMac: devs.pc.mac, srcIp: devs.pc.ip, dstIp: resolvedIp, ttl: initTtl, srcPort: clientSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: { ...reqHeaders, 'X-Payload-Sim': '1480B-DF1' }, body }, encryptedTls: https }
+    });
+    addHop({
+      frameId: frameSeq, phase: 'HTTP', direction: 'req', from: 'nat', to: 'inet', status: 'drop', provenance: reqProvenance, prevHop: m2,
+      summaryKo: `인터넷 라우터 MTU 초과 폐기: 1480B DF=1 > 터널 링크 MTU ${linkMtu}B`,
+      actionLog: [`DF=1이므로 라우터가 임의 단편화 불가 → 패킷 DROP`, devs.inet.cfg.allowIcmpFragNeeded ? `ICMP Type 3 Code 4 (Next-Hop MTU=${linkMtu}) 회신 허용됨` : '방화벽이 ICMP Type 3 Code 4를 차단 → MTU Black Hole 발생!'],
+      frameSpec: { kind: 'tcp', dstMac: devs.inet.mac, srcMac: devs.nat.wanMac, srcIp: devs.nat.wanIp, dstIp: resolvedIp, ttl: initTtl - 1, srcPort: natSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: { ...reqHeaders, 'X-Payload-Sim': '1480B-DF1' }, body }, encryptedTls: https }
+    });
+    if (!devs.inet.cfg.allowIcmpFragNeeded) {
+      return {
+        topologyId: topology.id, mode: reqSpec.tab, requestSpec: reqSpec, hops, runtimeTables,
+        responseSummary: {
+          ok: false, status: null, statusText: 'MTU Black Hole (PMTUD Blocked · Timeout)',
+          headers: {}, body: `TCP 3-Way와 TLS 핸드셰이크는 작은 패킷이라 성공했지만, 대용량 HTTP 패킷(1480B, DF=1)이 ISP 링크 MTU(${linkMtu}B)에서 폐기되고 ICMP Fragmentation Needed(Type 3 Code 4)까지 차단되어 연결이 멈췄습니다. 우측 인터넷 라우터 패널에서 "ICMP Fragmentation Needed 허용"을 켜 PMTUD 복구를 확인해 보세요.`,
+          rttMs: 3000, provenance: 'simulated',
+          browserPreview: { title: 'MTU Black Hole (연결 멈춤)', html: `<p class="mini-err">작은 핸드셰이크는 성공했지만 <b>1480B &gt; MTU ${linkMtu}B</b> 패킷이 폐기되고 ICMP Type 3 Code 4가 차단되었습니다.</p>`, cookies: [], cache: 'none' }
+        },
+        deviceTablesAfter: devs
+      };
+    }
+    // PMTUD works! Router returns ICMP Type 3 Code 4 via inet -> nat -> sw -> pc
+    frameSeq++;
+    const p1 = addHop({
+      frameId: frameSeq, phase: 'ICMP', direction: 'res', from: 'inet', to: 'nat', status: 'modify',
+      summaryKo: `인터넷 라우터 → NAT 라우터: ICMP Type 3 Code 4 (Next-Hop MTU=${linkMtu}B) 송신`,
+      actionLog: [`PMTUD 안내: Next-Hop MTU = ${linkMtu} bytes (RFC 1191)`],
+      frameSpec: { kind: 'icmp', dstMac: devs.nat.wanMac, srcMac: devs.inet.mac, srcIp: devs.inet.ip, dstIp: devs.nat.wanIp, ttl: 64, icmp: { type: 3, code: 4, nextHopMtu: linkMtu, info: `Frag Needed MTU=${linkMtu}` } }
+    });
+    const p2 = addHop({
+      frameId: frameSeq, phase: 'ICMP', direction: 'res', from: 'nat', to: 'sw', status: 'modify', prevHop: p1,
+      summaryKo: 'NAT 라우터 → L2 스위치: ICMP Fragmentation Needed를 PC 사설 IP로 역변환',
+      actionLog: [`NAPT 역변환 → ${devs.pc.ip}`, 'TTL 64 → 63'],
+      frameSpec: { kind: 'icmp', dstMac: devs.pc.mac, srcMac: devs.nat.mac, srcIp: devs.inet.ip, dstIp: devs.pc.ip, ttl: 63, icmp: { type: 3, code: 4, nextHopMtu: linkMtu, info: `Frag Needed MTU=${linkMtu}` } }
+    });
+    addHop({
+      frameId: frameSeq, phase: 'ICMP', direction: 'res', from: 'sw', to: 'pc', prevHop: p2,
+      summaryKo: `L2 스위치 → PC: ICMP MTU=${linkMtu} 수신 → 커널이 TCP MSS를 ${linkMtu - 40}B로 자동 축소 후 재전송`,
+      actionLog: [`PMTUD 성공: 경로 MTU ${linkMtu}B 학습 → MSS 1460 → ${linkMtu - 40}B 조정`],
+      frameSpec: { kind: 'icmp', dstMac: devs.pc.mac, srcMac: devs.nat.mac, srcIp: devs.inet.ip, dstIp: devs.pc.ip, ttl: 63, icmp: { type: 3, code: 4, nextHopMtu: linkMtu, info: `Frag Needed MTU=${linkMtu}` } }
+    });
+    totalRtt += 16;
+  }
+
+  // Optional Fault 11: Congested ISP link packet loss -> 3x Dup ACK -> TCP Fast Retransmit
+  if (devs.inet.cfg.dropOnce) {
+    frameSeq++;
+    const initTtl = Number(devs.pc.cfg.initialTtl) || 64;
+    const d1 = addHop({
+      frameId: frameSeq, phase: 'TCP', direction: 'req', from: 'pc', to: 'sw', provenance: reqProvenance,
+      summaryKo: `PC → L2 스위치: 첫 데이터 세그먼트 송신 (Seq=${seqC})`,
+      actionLog: [`원본 전송 Seq=${seqC} (이후 ISP 혼잡 링크에서 유실 예정)`],
+      frameSpec: { kind: 'tcp', dstMac: devs.nat.mac, srcMac: devs.pc.mac, srcIp: devs.pc.ip, dstIp: resolvedIp, ttl: initTtl, srcPort: clientSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https }
+    });
+    const d2 = addHop({
+      frameId: frameSeq, phase: 'TCP', direction: 'req', from: 'sw', to: 'nat', provenance: reqProvenance, prevHop: d1,
+      summaryKo: 'L2 스위치 → L3 NAT 라우터: 데이터 세그먼트 전달',
+      actionLog: ['L2 포워딩 정상'],
+      frameSpec: { kind: 'tcp', dstMac: devs.nat.mac, srcMac: devs.pc.mac, srcIp: devs.pc.ip, dstIp: resolvedIp, ttl: initTtl, srcPort: clientSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https }
+    });
+    const d3 = addHop({
+      frameId: frameSeq, phase: 'TCP', direction: 'req', from: 'nat', to: 'inet', status: 'modify', provenance: reqProvenance, prevHop: d2,
+      summaryKo: 'L3 NAT 라우터 → 인터넷 라우터: SNAT 변환 후 ISP 백본 진입',
+      actionLog: ['SNAT 및 TTL -1 적용'],
+      frameSpec: { kind: 'tcp', dstMac: devs.inet.mac, srcMac: devs.nat.wanMac, srcIp: devs.nat.wanIp, dstIp: resolvedIp, ttl: initTtl - 1, srcPort: natSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https }
+    });
+    addHop({
+      frameId: frameSeq, phase: 'TCP', direction: 'req', from: 'inet', to: 'fw', status: 'drop', provenance: reqProvenance, prevHop: d3,
+      summaryKo: `ISP 혼잡 패킷 손실 (DROP): Seq=${seqC} 세그먼트 유실!`,
+      actionLog: [`큐 혼잡으로 Seq=${seqC} 패킷 1개 유실`, '후속 세그먼트 도착 시 서버가 Dup ACK(ack=' + seqC + ') 3회 반송'],
+      frameSpec: { kind: 'tcp', dstMac: devs.fw.mac, srcMac: devs.inet.egressMac, srcIp: devs.nat.wanIp, dstIp: resolvedIp, ttl: initTtl - 2, srcPort: natSport, dstPort, seq: seqC, ack: seqS, flags: { PSH: true, ACK: true }, http: { isResponse: false, method, path: url.path, headers: reqHeaders, body }, encryptedTls: https }
+    });
+    emitProxyToClient({
+      phase: 'TCP',
+      summary: `3× Dup ACK (ack=${seqC} 누락 알림 → Fast Retransmit 유도)`,
+      flags: { ACK: true },
+      seq: seqS,
+      ack: seqC,
+      status: 'modify'
+    });
+    totalRtt += 42;
+  }
+
   const httpReqOut = emitClientToProxy({
     phase: 'HTTP',
-    summary: `${https ? 'HTTPS(암호화) ' : 'HTTP '}${method} ${url.path}`,
+    summary: `${devs.inet.cfg.dropOnce ? '[Fast Retransmit] ' : linkMtu < 1500 ? '[PMTUD 축소 재전송] ' : ''}${https ? 'HTTPS(암호화) ' : 'HTTP '}${method} ${url.path}`,
     flags: { PSH: true, ACK: true },
     seq: seqC,
     ack: seqS,

@@ -116,24 +116,29 @@ function encodeIpv4({ srcIp, dstIp, ttl, protocol, id = 0x4210, payloadLen }) {
   return { bytes: hdr, ranges, srcBytes: new Uint8Array(srcB), dstBytes: new Uint8Array(dstB) };
 }
 
-function encodeIcmp({ type, code, info }) {
+function encodeIcmp({ type, code, nextHopMtu, info }) {
   const body = enc.encode(info || 'TTL=0');
   const pkt = new Uint8Array(8 + body.length);
   pkt[0] = type & 0xff;
   pkt[1] = code & 0xff;
+  if (nextHopMtu) {
+    pkt[6] = (nextHopMtu >> 8) & 0xff;
+    pkt[7] = nextHopMtu & 0xff;
+  }
   pkt.set(body, 8);
   const csum = onesComplementChecksum(pkt);
   pkt[2] = (csum >> 8) & 0xff;
   pkt[3] = csum & 0xff;
-  const typeLabel = type === 11 ? '11 (Time Exceeded)' : type === 3 ? '3 (Dest Unreachable)' : type === 8 ? '8 (Echo Request)' : '0 (Echo Reply)';
-  return {
-    bytes: pkt,
-    ranges: [
-      { id: 'icmp-type', layer: 'L3', name: 'ICMP Type / Code', value: typeLabel + ' · code ' + code, ko: 'L3 라우터나 호스트가 경로 오류·TTL 만료·진단 응답을 알리는 제어 메시지입니다.', start: 0, end: 2 },
-      { id: 'icmp-csum', layer: 'L3', name: 'ICMP Checksum', value: hex16(csum), ko: 'ICMP 메시지 무결성 검증용 16비트 체크섬입니다.', start: 2, end: 4 },
-      { id: 'icmp-data', layer: 'L3', name: 'ICMP Payload', value: info || 'TTL=0', ko: '오류 원인 패킷의 원본 정보 또는 진단 데이터입니다.', start: 8, end: pkt.length }
-    ]
-  };
+  const typeLabel = type === 11 ? '11 (Time Exceeded)' : type === 3 ? (code === 4 ? '3 (Fragmentation Needed)' : '3 (Dest Unreachable)') : type === 8 ? '8 (Echo Request)' : '0 (Echo Reply)';
+  const ranges = [
+    { id: 'icmp-type', layer: 'L3', name: 'ICMP Type / Code', value: typeLabel + ' · code ' + code, ko: 'L3 라우터나 호스트가 경로 오류·TTL 만료·MTU 초과를 알리는 제어 메시지입니다.', start: 0, end: 2 },
+    { id: 'icmp-csum', layer: 'L3', name: 'ICMP Checksum', value: hex16(csum), ko: 'ICMP 메시지 무결성 검증용 16비트 체크섬입니다.', start: 2, end: 4 }
+  ];
+  if (nextHopMtu) {
+    ranges.push({ id: 'icmp-mtu', layer: 'L3', name: 'Next-Hop MTU (RFC 1191)', value: nextHopMtu + ' bytes', ko: '중간 링크의 최대 MTU 크기입니다. 송신 호스트는 이 값을 받아 TCP MSS를 낮춰 재전송합니다(PMTUD).', start: 6, end: 8 });
+  }
+  ranges.push({ id: 'icmp-data', layer: 'L3', name: 'ICMP Payload', value: info || 'TTL=0', ko: '오류 원인 패킷의 원본 정보 또는 진단 데이터입니다.', start: 8, end: pkt.length });
+  return { bytes: pkt, ranges };
 }
 
 function encodeDns({ txId = 0x1a2b, isResponse, domain, answerIp, rcode = 0 }) {
@@ -448,6 +453,36 @@ function computeHopDiff(prevRanges, currRanges) {
   });
 }
 
+function exportPcap(hops, useDecrypted = false) {
+  const valid = (hops || []).map(h => (useDecrypted && h.decryptedBytes) ? h.decryptedBytes : h.bytes).filter(b => b && b.length > 0);
+  const totalSize = 24 + valid.reduce((sum, b) => sum + 16 + b.length, 0);
+  const buf = new ArrayBuffer(totalSize);
+  const dv = new DataView(buf);
+  const out = new Uint8Array(buf);
+  // Standard libpcap little-endian global header (LINKTYPE_ETHERNET = 1)
+  dv.setUint32(0, 0xa1b2c3d4, true);
+  dv.setUint16(4, 2, true);
+  dv.setUint16(6, 4, true);
+  dv.setInt32(8, 0, true);
+  dv.setUint32(12, 0, true);
+  dv.setUint32(16, 65535, true);
+  dv.setUint32(20, 1, true);
+  let off = 24;
+  const baseSec = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < valid.length; i++) {
+    const pkt = valid[i];
+    const us = (i * 2500) % 1000000;
+    const sec = baseSec + Math.floor((i * 2500) / 1000000);
+    dv.setUint32(off, sec, true);
+    dv.setUint32(off + 4, us, true);
+    dv.setUint32(off + 8, pkt.length, true);
+    dv.setUint32(off + 12, pkt.length, true);
+    out.set(pkt, off + 16);
+    off += 16 + pkt.length;
+  }
+  return out;
+}
+
 window.NA = window.NA || {};
 window.NA.codec = {
   parseMac,
@@ -455,6 +490,7 @@ window.NA.codec = {
   onesComplementChecksum,
   tcpChecksum,
   buildFrame,
-  computeHopDiff
+  computeHopDiff,
+  exportPcap
 };
 })();

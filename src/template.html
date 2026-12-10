@@ -139,9 +139,12 @@
         </div>
 
         <div class="sim-console">
-          <div class="sim-console-tabs" role="tablist" aria-label="요청 콘솔 유형">
-            <button id="sim-tab-browser" type="button" role="tab" aria-selected="true" class="active">브라우저 주소창</button>
-            <button id="sim-tab-rest" type="button" role="tab" aria-selected="false">REST API 클라이언트</button>
+          <div class="sim-console-head">
+            <div class="sim-console-tabs" role="tablist" aria-label="요청 콘솔 유형">
+              <button id="sim-tab-browser" type="button" role="tab" aria-selected="true" class="active">브라우저 주소창</button>
+              <button id="sim-tab-rest" type="button" role="tab" aria-selected="false">REST API 클라이언트</button>
+            </div>
+            <button id="sim-opts-toggle" type="button" class="sim-opts-toggle" aria-expanded="false">프리셋·옵션 ▾</button>
           </div>
 
           <div id="sim-browser-inputs" class="sim-input-row">
@@ -225,7 +228,10 @@
           <div id="sim-hex-pane" class="sim-pane">
             <div class="sim-pane-head">
               <strong>Wireshark 바이트 덤프 (Hex / ASCII)</strong>
-              <span id="sim-hex-meta" class="sim-hex-meta"></span>
+              <div class="sim-hex-actions">
+                <span id="sim-hex-meta" class="sim-hex-meta"></span>
+                <button id="sim-export-pcap" type="button" class="sim-pcap-btn" title="현재 시뮬레이션 패킷 전체를 Wireshark용 .pcap 파일로 저장">⬇ .pcap 저장</button>
+              </div>
             </div>
             <div id="sim-hex-explain" class="sim-hex-explain"></div>
             <div id="sim-hex-dump" class="sim-hex-dump" tabindex="0" role="region" aria-label="패킷 16진수 및 ASCII 덤프"></div>
@@ -238,6 +244,9 @@
       <div class="detail-head">
         <span class="eyebrow">DEVICE / 장비 규칙·테이블</span>
         <button id="sim-drawer-close" type="button" aria-label="장비 설정 닫기"><span aria-hidden="true">×</span></button>
+      </div>
+      <div class="sim-follow-row">
+        <label><input id="sim-follow-hop" type="checkbox"> 현재 홉 장비 자동 추적</label>
       </div>
       <div id="sim-device-body" class="sim-device-body"></div>
     </aside>

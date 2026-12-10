@@ -11,6 +11,7 @@ const sim = {
   selectedRangeId: null,
   selectedDeviceId: null,
   drawerOpen: true,
+  followHop: false,
   decryptTls: false,
   playTimer: null,
   mobileTab: 'layers', // 'layers' | 'hex' | 'device'
@@ -41,10 +42,15 @@ function setDrawerOpen(open, deviceId) {
   renderTopologySvg();
 }
 
-const TONE_FILL = {
+const TONE_FILL_LIGHT = {
   blue: ['#eef5ff', '#8fb3e8', '#1e56b5'],
   slate: ['#f3f6fa', '#b4c3d4', '#334155'],
   green: ['#edf9f4', '#7ec4ad', '#0f7061']
+};
+const TONE_FILL_DARK = {
+  blue: ['#122238', '#355c94', '#7db2ff'],
+  slate: ['#141f2f', '#364b68', '#9eb4cf'],
+  green: ['#0e2926', '#2a7568', '#5eead4']
 };
 const LAYER_BADGE_BG = { L2: '#475569', L3: '#b45309', L4: '#1e56b5', L6: '#6d28d9', L7: '#0f7061' };
 
@@ -74,21 +80,55 @@ function activeHopData(hop) {
   return { bytes: hop.bytes, ranges: hop.ranges };
 }
 
+function linkGeometry(a, b, allDevices) {
+  const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
+  const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+  // Detect vertical same-column link blocked by an intermediate device box (e.g. api1 <-> db bypassing api2)
+  const sameCol = Math.abs(x1 - x2) < 20;
+  const minY = Math.min(y1, y2), maxY = Math.max(y1, y2);
+  const blocked = sameCol && allDevices.some(d => d.id !== a.id && d.id !== b.id && Math.abs((d.x + d.w / 2) - x1) < 40 && (d.y + d.h / 2) > minY && (d.y + d.h / 2) < maxY);
+  if (blocked) {
+    const rx = Math.max(a.x + a.w, b.x + b.w);
+    const sx = rx - 2, sy = y1;
+    const ex = rx - 2, ey = y2;
+    const cx = rx + 26;
+    const cy = (sy + ey) / 2;
+    return {
+      isCurve: true,
+      pathD: `M${sx} ${sy} Q${cx} ${cy} ${ex} ${ey}`,
+      mx: (sx + 2 * cx + ex) / 4,
+      my: cy,
+      lx: cx - 6,
+      ly: cy - 30
+    };
+  }
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const ly = Math.abs(y1 - y2) < 18 ? (a.y + a.h + 15) : (my - 7);
+  return { isCurve: false, x1, y1, x2, y2, mx, my, lx: mx, ly };
+}
+
 function renderTopologySvg() {
   const topo = sim.topology;
+  if (!topo) return;
   const hop = currentHop();
   const devs = sim.trace?.deviceTablesAfter || window.NA.simEngine.buildDeviceState(topo, getFault(sim.faultId), sim.manualOverrides);
   const [W, H] = topo.viewBox;
+  const dark = Boolean(state.dark);
+  const tones = dark ? TONE_FILL_DARK : TONE_FILL_LIGHT;
+  const pal = dark
+    ? { bg: '#0d1624', link: '#4c6588', pillBg: '#162438', pillStroke: '#334b6b', pillTxt: '#cbd5e1', cardBg: '#152236', cardFaultBg: '#361720', cardStroke: '#4c6588', cardSel: '#60a5fa', title: '#e6edf6', sub: '#a9bdd6', role: '#7d95b5' }
+    : { bg: '#ffffff', link: '#94a3b8', pillBg: '#ffffff', pillStroke: '#cbd5e1', pillTxt: '#475569', cardBg: '#ffffff', cardFaultBg: '#fff5f5', cardStroke: '#64748b', cardSel: '#1e56b5', title: '#14283c', sub: '#475569', role: '#64748b' };
   const devById = Object.fromEntries(topo.devices.map(d => [d.id, d]));
   const out = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}">`,
     '<defs><marker id="sim-arr" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0.5 L7.5 4 L0 7.5 Z" fill="context-stroke"/></marker></defs>',
-    `<rect width="${W}" height="${H}" fill="#ffffff"/>`
+    `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`
   ];
 
   // Zones
   for (const z of topo.zones) {
-    const [fill, stroke, col] = TONE_FILL[z.tone] || TONE_FILL.slate;
+    const [fill, stroke, col] = tones[z.tone] || tones.slate;
     out.push(
       `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="10" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>`,
       `<text x="${z.x + 12}" y="${z.y + 20}" font-size="12.5" font-weight="700" fill="${col}">${esc(z.label)}</text>`
@@ -101,21 +141,22 @@ function renderTopologySvg() {
     const a = devById[l.from];
     const b = devById[l.to];
     if (!a || !b) continue;
-    const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
-    const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+    const g = linkGeometry(a, b, topo.devices);
     const isActive = hop && ((hop.fromDevice === l.from && hop.toDevice === l.to) || (hop.fromDevice === l.to && hop.toDevice === l.from));
     const isErr = isActive && (hop.status === 'drop' || hop.status === 'reject');
     const cls = isErr ? 'sim-link-error' : isActive ? 'sim-link-active' : '';
-    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94a3b8" stroke-width="2" class="${cls}"/>`);
+    if (g.isCurve) {
+      out.push(`<path d="${g.pathD}" fill="none" stroke="${pal.link}" stroke-width="2" class="${cls}"/>`);
+    } else {
+      out.push(`<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="${pal.link}" stroke-width="2" class="${cls}"/>`);
+    }
     if (!isActive && l.label) {
-      const mx = (x1 + x2) / 2;
-      const my = (y1 + y2) / 2;
-      const ly = Math.abs(y1 - y2) < 18 ? (a.y + a.h + 15) : (my - 7);
       const pw = Math.min(132, l.label.length * 6.2 + 12);
+      const lx = Math.min(W - pw / 2 - 4, Math.max(pw / 2 + 4, g.lx));
       linkLabels.push(
         `<g pointer-events="none">` +
-        `<rect x="${(mx - pw / 2).toFixed(1)}" y="${(ly - 10).toFixed(1)}" width="${pw.toFixed(1)}" height="15" rx="4" fill="#ffffff" fill-opacity="0.92" stroke="#cbd5e1" stroke-width="0.8"/>` +
-        `<text x="${mx.toFixed(1)}" y="${(ly + 1).toFixed(1)}" font-size="9.5" font-weight="600" text-anchor="middle" fill="#475569">${esc(l.label)}</text></g>`
+        `<rect x="${(lx - pw / 2).toFixed(1)}" y="${(g.ly - 10).toFixed(1)}" width="${pw.toFixed(1)}" height="15" rx="4" fill="${pal.pillBg}" fill-opacity="0.94" stroke="${pal.pillStroke}" stroke-width="0.8"/>` +
+        `<text x="${lx.toFixed(1)}" y="${(g.ly + 1).toFixed(1)}" font-size="9.5" font-weight="600" text-anchor="middle" fill="${pal.pillTxt}">${esc(l.label)}</text></g>`
       );
     }
   }
@@ -125,15 +166,18 @@ function renderTopologySvg() {
   if (hop && devById[hop.fromDevice] && devById[hop.toDevice]) {
     const a = devById[hop.fromDevice];
     const b = devById[hop.toDevice];
-    const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
-    const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+    const g = linkGeometry(a, b, topo.devices);
     const err = hop.status === 'drop' || hop.status === 'reject';
-    const col = err ? '#b91c1c' : hop.direction === 'res' ? '#0f7061' : '#1e56b5';
-    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-    out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3.2" stroke-dasharray="${err ? '6 4' : ''}" marker-end="url(#sim-arr)" pointer-events="none"/>`);
+    const col = err ? '#dc2626' : hop.direction === 'res' ? '#0f7061' : '#2563eb';
+    if (g.isCurve) {
+      out.push(`<path d="${g.pathD}" fill="none" stroke="${col}" stroke-width="3.2" stroke-dasharray="${err ? '6 4' : ''}" marker-end="url(#sim-arr)" pointer-events="none"/>`);
+    } else {
+      out.push(`<line x1="${g.x1}" y1="${g.y1}" x2="${g.x2}" y2="${g.y2}" stroke="${col}" stroke-width="3.2" stroke-dasharray="${err ? '6 4' : ''}" marker-end="url(#sim-arr)" pointer-events="none"/>`);
+    }
     const tag = `${hop.phase}${err ? ' ✕' : hop.direction === 'res' ? ' ◀' : ' ▶'}`;
+    const px = Math.min(W - 40, Math.max(40, g.mx));
     pktOverlay =
-      `<g class="sim-pkt-dot" transform="translate(${mx},${my})" pointer-events="none">` +
+      `<g class="sim-pkt-dot" transform="translate(${px},${g.my})" pointer-events="none">` +
       `<rect x="-36" y="-12" width="72" height="24" rx="12" fill="${col}" stroke="#fff" stroke-width="2"/>` +
       `<text x="0" y="4" font-size="10.5" font-weight="700" text-anchor="middle" fill="#fff">${esc(tag)}</text></g>`;
   }
@@ -144,6 +188,7 @@ function renderTopologySvg() {
     const isFault = (d.id === 'fw' && !st.allow443) || (d.id === 'proxy' && st.tlsValid === false) ||
       ((d.id === 'api1' || d.id === 'api2' || d.id === 'db' || d.id === 'vpc_api' || d.id === 'rds' || d.id === 'dmz_srv') && st.healthy === false) ||
       (d.id === 'nat' && st.arpRespond === false) || (d.id === 'pc' && Number(st.initialTtl) <= 1) ||
+      (d.id === 'inet' && (Number(st.linkMtu) < 1500 && st.allowIcmpFragNeeded === false || st.dropOnce === true)) ||
       (d.id === 'dns' && !st.records?.['shop.example.test']) ||
       (d.id === 'nacl' && (!st.allowInbound443 || !st.allowEphemeralOutbound)) ||
       (d.id === 'alb' && (!st.sgAllow443 || !st.tlsValid)) ||
@@ -157,13 +202,13 @@ function renderTopologySvg() {
     const cls = `sim-dev-node${isActive || isSelected ? ' active-dev' : ''}${isFault ? ' fault-dev' : ''}`;
     out.push(
       `<g class="${cls}" data-sim-device="${esc(d.id)}" tabindex="0" role="button" aria-label="${esc(d.name)} (${d.layer}) · 클릭하여 규칙 편집">` +
-      `<rect class="dev-box" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="8" fill="#ffffff" stroke="${isSelected ? '#1e56b5' : '#64748b'}" stroke-width="1.6"/>` +
+      `<rect class="dev-box" x="${d.x}" y="${d.y}" width="${d.w}" height="${d.h}" rx="8" fill="${isFault ? pal.cardFaultBg : pal.cardBg}" stroke="${isSelected ? pal.cardSel : pal.cardStroke}" stroke-width="1.6"/>` +
       `<rect x="${d.x + 8}" y="${d.y + 7}" width="28" height="17" rx="4" fill="${badgeBg}"/>` +
       `<text x="${d.x + 22}" y="${d.y + 19}" font-size="10" font-weight="700" text-anchor="middle" fill="#ffffff">${esc(d.layer)}</text>` +
       `<circle cx="${d.x + d.w - 12}" cy="${d.y + 15}" r="5" fill="${isFault ? '#dc2626' : '#16a34a'}"/>` +
-      `<text x="${d.x + 8}" y="${d.y + 41}" font-size="12" font-weight="700" fill="#14283c">${esc(d.name)}</text>` +
-      `<text x="${d.x + 8}" y="${d.y + 57}" font-size="10" fill="#475569">${esc(d.ip || d.role)}</text>` +
-      `<text x="${d.x + 8}" y="${d.y + 72}" font-size="9.5" fill="#64748b">${esc(d.role)}</text>` +
+      `<text x="${d.x + 8}" y="${d.y + 41}" font-size="12" font-weight="700" fill="${pal.title}">${esc(d.name)}</text>` +
+      `<text x="${d.x + 8}" y="${d.y + 57}" font-size="10" fill="${pal.sub}">${esc(d.ip || d.role)}</text>` +
+      `<text x="${d.x + 8}" y="${d.y + 72}" font-size="9.5" fill="${pal.role}">${esc(d.role)}</text>` +
       '</g>'
     );
   }
@@ -346,25 +391,34 @@ function renderDeviceDrawer() {
   } else if (dev.id === 'sw') {
     const macs = rt.macTable || dev.cfg.macTable || {};
     const rows = Object.entries(macs).map(([m, p]) => `<tr><td><code>${esc(m)}</code></td><td>${esc(p)}</td></tr>`).join('');
-    liveTable = `<h3>실시간 MAC 주소 학습 테이블</h3><table class="dev-kv-table"><thead><tr><th>MAC 주소</th><th>연결 포트</th></tr></thead><tbody>${rows}</tbody></table>`;
+    liveTable = `<h3>실시간 MAC 주소 학습 테이블</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>MAC 주소</th><th>연결 포트</th></tr></thead><tbody>${rows}</tbody></table></div>`;
   } else if (dev.id === 'nat') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.arpRespond ? 'checked' : ''} data-dev-cfg="nat.arpRespond"> 게이트웨이 ARP 요청 응답 허용</label></div>`;
     const natRows = (rt.natTable || []).map(x => `<tr><td>${esc(x.proto)}</td><td><code>${esc(x.lan)}</code></td><td><code>${esc(x.wan)}</code></td></tr>`).join('');
     liveTable =
-      `<h3>라우팅 테이블</h3><table class="dev-kv-table"><thead><tr><th>대상 CIDR</th><th>Next Hop</th><th>인터페이스</th></tr></thead><tbody>` +
-      (dev.cfg.routes || []).map(r => `<tr><td><code>${esc(r.cidr)}</code></td><td>${esc(r.nextHop)}</td><td>${esc(r.iface)}</td></tr>`).join('') + '</tbody></table>' +
-      (natRows ? `<h3>실시간 NAPT 변환 테이블</h3><table class="dev-kv-table"><thead><tr><th>프로토콜</th><th>사설 LAN</th><th>공인 WAN</th></tr></thead><tbody>${natRows}</tbody></table>` : '');
+      `<h3>라우팅 테이블</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>대상 CIDR</th><th>Next Hop</th><th>Iface</th></tr></thead><tbody>` +
+      (dev.cfg.routes || []).map(r => `<tr><td><code>${esc(r.cidr)}</code></td><td>${esc(r.nextHop)}</td><td>${esc(r.iface)}</td></tr>`).join('') + '</tbody></table></div>' +
+      (natRows ? `<h3>실시간 NAPT 변환 테이블</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th style="width:46px">유형</th><th>사설 LAN</th><th>공인 WAN</th></tr></thead><tbody>${natRows}</tbody></table></div>` : '');
+  } else if (dev.id === 'inet') {
+    controls = `<div class="dev-ctrl"><label for="cfg-inet-mtu">ISP 터널 링크 MTU (1400이면 PMTUD 테스트)</label><input id="cfg-inet-mtu" type="number" min="576" max="1500" step="100" value="${dev.cfg.linkMtu ?? 1500}" data-dev-cfg="inet.linkMtu"></div>` +
+      `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowIcmpFragNeeded !== false ? 'checked' : ''} data-dev-cfg="inet.allowIcmpFragNeeded"> ICMP Fragmentation Needed(Type 3 Code 4) 허용 (끄면 MTU Black Hole)</label></div>` +
+      `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.dropOnce ? 'checked' : ''} data-dev-cfg="inet.dropOnce"> ISP 혼잡 패킷 1회 유실 (TCP Fast Retransmit 체험)</label></div>`;
+    liveTable = `<h3>ISP 백본 라우팅 테이블</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>대상 CIDR</th><th>Next Hop</th><th>Iface</th></tr></thead><tbody>` +
+      (dev.cfg.routes || []).map(r => `<tr><td><code>${esc(r.cidr)}</code></td><td>${esc(r.nextHop)}</td><td>${esc(r.iface)}</td></tr>`).join('') + '</tbody></table></div>';
   } else if (dev.id === 'dns') {
     const curIp = dev.cfg.records?.['shop.example.test'] || '';
     controls = `<div class="dev-ctrl"><label for="cfg-dns-a">shop.example.test A 레코드 (비우면 NXDOMAIN)</label><input id="cfg-dns-a" type="text" value="${esc(curIp)}" placeholder="203.0.113.10" data-dev-cfg="dns.recordShop"></div>`;
     const recRows = Object.entries(dev.cfg.records || {}).map(([h, ip]) => `<tr><td><code>${esc(h)}</code></td><td><code>${esc(ip)}</code></td></tr>`).join('');
-    liveTable = `<h3>등록된 DNS A 레코드</h3><table class="dev-kv-table"><thead><tr><th>도메인</th><th>IPv4 주소</th></tr></thead><tbody>${recRows || '<tr><td colspan="2">등록된 A 레코드 없음 (NXDOMAIN)</td></tr>'}</tbody></table>`;
+    liveTable = `<h3>등록된 DNS A 레코드</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>도메인</th><th>IPv4 주소</th></tr></thead><tbody>${recRows || '<tr><td colspan="2">등록된 A 레코드 없음 (NXDOMAIN)</td></tr>'}</tbody></table></div>`;
   } else if (dev.id === 'fw') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow443 ? 'checked' : ''} data-dev-cfg="fw.allow443"> 인바운드 TCP 443 (HTTPS) 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow80 ? 'checked' : ''} data-dev-cfg="fw.allow80"> 인바운드 TCP 80 (HTTP) 허용</label></div>` +
       `<div class="dev-ctrl"><label for="cfg-fw-act">차단 시 응답 방식</label><select id="cfg-fw-act" data-dev-cfg="fw.blockAction"><option value="DROP" ${dev.cfg.blockAction === 'DROP' ? 'selected' : ''}>DROP (무응답 타임아웃)</option><option value="REJECT" ${dev.cfg.blockAction === 'REJECT' ? 'selected' : ''}>REJECT (즉시 TCP RST 반환)</option></select></div>`;
-    const ctRows = (rt.conntrack || []).map(c => `<tr><td><code>${esc(c.src)}</code></td><td><code>${esc(c.dst)}</code></td><td>${esc(c.state)}</td></tr>`).join('');
-    if (ctRows) liveTable = `<h3>실시간 방화벽 conntrack 세션</h3><table class="dev-kv-table"><thead><tr><th>출발지</th><th>목적지</th><th>상태</th></tr></thead><tbody>${ctRows}</tbody></table>`;
+    const ctRows = (rt.conntrack || []).map(c => {
+      const dstFormatted = esc(c.dst).replace(' → ', '<br>→ ');
+      return `<tr><td><code>${esc(c.src)}</code></td><td><code>${dstFormatted}</code></td><td>${esc(c.state)}</td></tr>`;
+    }).join('');
+    if (ctRows) liveTable = `<h3>실시간 방화벽 conntrack 세션</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>출발지</th><th>목적지 (DNAT)</th><th style="width:82px">상태</th></tr></thead><tbody>${ctRows}</tbody></table></div>`;
   } else if (dev.id === 'proxy') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.tlsValid ? 'checked' : ''} data-dev-cfg="proxy.tlsValid"> TLS 인증서 유효 (끄면 만료 Alert 발생)</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.internalMtls ? 'checked' : ''} data-dev-cfg="proxy.internalMtls"> 내부 Proxy→API 구간도 mTLS 재암호화</label></div>` +
@@ -378,12 +432,12 @@ function renderDeviceDrawer() {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowInbound443 ? 'checked' : ''} data-dev-cfg="nacl.allowInbound443"> NACL 인바운드 허용 (TCP 443/80)</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowEphemeralOutbound ? 'checked' : ''} data-dev-cfg="nacl.allowEphemeralOutbound"> NACL 아웃바운드 임시포트(1024-65535) 허용 (Stateless 필수)</label></div>`;
     const nRows = (rt.naclRules || []).map(r => `<tr><td>${esc(r.dir)}</td><td><code>${esc(r.proto)}</code></td><td><strong>${esc(r.action)}</strong></td></tr>`).join('');
-    if (nRows) liveTable = `<h3>Stateless NACL 평가 규칙표</h3><table class="dev-kv-table"><thead><tr><th>방향/규칙</th><th>포트</th><th>판정</th></tr></thead><tbody>${nRows}</tbody></table>`;
+    if (nRows) liveTable = `<h3>Stateless NACL 평가 규칙표</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>방향/규칙</th><th>포트</th><th style="width:58px">판정</th></tr></thead><tbody>${nRows}</tbody></table></div>`;
   } else if (dev.id === 'alb') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllow443 ? 'checked' : ''} data-dev-cfg="alb.sgAllow443"> ALB Security Group(Stateful) 인바운드 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.tlsValid ? 'checked' : ''} data-dev-cfg="alb.tlsValid"> ACM TLS 인증서 유효</label></div>`;
     const ctRows = (rt.conntrack || []).map(c => `<tr><td><code>${esc(c.src)}</code></td><td>${esc(c.state)}</td></tr>`).join('');
-    if (ctRows) liveTable = `<h3>ALB Stateful SG 세션</h3><table class="dev-kv-table"><thead><tr><th>클라이언트</th><th>상태</th></tr></thead><tbody>${ctRows}</tbody></table>`;
+    if (ctRows) liveTable = `<h3>ALB Stateful SG 세션</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>클라이언트</th><th>상태</th></tr></thead><tbody>${ctRows}</tbody></table></div>`;
   } else if (dev.id === 'vpc_api') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllowAlb8080 ? 'checked' : ''} data-dev-cfg="vpc_api.sgAllowAlb8080"> Private SG: ALB 출처 TCP 8080 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="vpc_api.healthy"> Private API 타깃 헬스 정상</label></div>`;
@@ -397,8 +451,8 @@ function renderDeviceDrawer() {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="dmz_srv.healthy"> 사내 DMZ API 서버 정상 (끄면 TCP RST)</label></div>`;
   }
   if ((dev.id === 'acc_sw' || dev.id === 'core_l3') && rt.vlanTable?.length) {
-    liveTable = `<h3>802.1Q VLAN 포트·SVI 구성표</h3><table class="dev-kv-table"><thead><tr><th>포트/구간</th><th>모드</th><th>허용 VLAN</th></tr></thead><tbody>` +
-      rt.vlanTable.map(v => `<tr><td>${esc(v.port)}</td><td>${esc(v.mode)}</td><td>${esc(v.vlans)}</td></tr>`).join('') + '</tbody></table>';
+    liveTable = `<h3>802.1Q VLAN 포트·SVI 구성표</h3><div class="dev-table-wrap"><table class="dev-kv-table"><thead><tr><th>포트/구간</th><th>모드</th><th>허용 VLAN</th></tr></thead><tbody>` +
+      rt.vlanTable.map(v => `<tr><td>${esc(v.port)}</td><td>${esc(v.mode)}</td><td>${esc(v.vlans)}</td></tr>`).join('') + '</tbody></table></div>';
   }
 
   const devOpts = sim.topology.devices.map(d => `<option value="${esc(d.id)}" ${d.id === dev.id ? 'selected' : ''}>[${esc(d.layer)}] ${esc(d.name)}${d.ip ? ' · ' + esc(d.ip) : ''}</option>`).join('');
@@ -437,7 +491,49 @@ function setHop(idx) {
   if (!hops.length) return;
   sim.hopIndex = Math.max(0, Math.min(hops.length - 1, idx));
   sim.selectedRangeId = null;
+  const h = hops[sim.hopIndex];
+  if (sim.followHop && h) {
+    const targetDev = (h.status === 'drop' || h.status === 'reject') ? h.toDevice : h.fromDevice;
+    if (sim.topology?.devices?.some(d => d.id === targetDev)) sim.selectedDeviceId = targetDev;
+  }
   renderAllSim();
+}
+
+function stepHop(delta) {
+  stopPlay();
+  setHop(sim.hopIndex + delta);
+}
+
+function togglePlay() {
+  if (sim.playTimer) { stopPlay(); return; }
+  const hops = sim.trace?.hops || [];
+  if (!hops.length) return;
+  if (sim.hopIndex >= hops.length - 1) setHop(0);
+  $('sim-hop-play').textContent = 'Ⅱ 일시정지';
+  sim.playTimer = setInterval(() => {
+    if (sim.hopIndex >= hops.length - 1) { stopPlay(); return; }
+    setHop(sim.hopIndex + 1);
+  }, 950);
+}
+
+function exportCurrentPcap() {
+  const hops = sim.trace?.hops;
+  if (!hops?.length) return;
+  const bytes = window.NA.codec.exportPcap(hops, sim.decryptTls);
+  const blob = new Blob([bytes], { type: 'application/vnd.tcpdump.pcap' });
+  const a = document.createElement('a');
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = `network-atlas-${sim.topology.id}-${sim.faultId}.pcap`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  $('sim-status').textContent = `Wireshark용 .pcap 파일 저장 완료 (${hops.length} 프레임 · ${bytes.length}B)`;
+}
+
+function refreshTheme() {
+  if (sim.initialized) renderTopologySvg();
 }
 
 function setConsoleTab(tab) {
@@ -614,18 +710,18 @@ function init() {
   $('sim-rest-url').addEventListener('keydown', e => { if (e.key === 'Enter') executeRequest(); });
 
   $('sim-hop-first').onclick = () => { stopPlay(); setHop(0); };
-  $('sim-hop-prev').onclick = () => { stopPlay(); setHop(sim.hopIndex - 1); };
-  $('sim-hop-next').onclick = () => { stopPlay(); setHop(sim.hopIndex + 1); };
-  $('sim-hop-play').onclick = () => {
-    if (sim.playTimer) { stopPlay(); return; }
-    const hops = sim.trace?.hops || [];
-    if (!hops.length) return;
-    if (sim.hopIndex >= hops.length - 1) setHop(0);
-    $('sim-hop-play').textContent = 'Ⅱ 일시정지';
-    sim.playTimer = setInterval(() => {
-      if (sim.hopIndex >= hops.length - 1) { stopPlay(); return; }
-      setHop(sim.hopIndex + 1);
-    }, 950);
+  $('sim-hop-prev').onclick = () => stepHop(-1);
+  $('sim-hop-next').onclick = () => stepHop(1);
+  $('sim-hop-play').onclick = togglePlay;
+  $('sim-export-pcap').onclick = exportCurrentPcap;
+  $('sim-follow-hop').onchange = e => {
+    sim.followHop = e.target.checked;
+    if (sim.followHop) setHop(sim.hopIndex);
+  };
+  $('sim-opts-toggle').onclick = () => {
+    const open = $('sim-view').classList.toggle('mob-opts-open');
+    $('sim-opts-toggle').setAttribute('aria-expanded', String(open));
+    $('sim-opts-toggle').textContent = open ? '프리셋·옵션 ▴' : '프리셋·옵션 ▾';
   };
 
   $('sim-opt-decrypt').onchange = e => {
@@ -699,5 +795,5 @@ function activate(opts = {}) {
   }
 }
 
-window.NA.simUI = { init, activate, executeRequest, setHop, applyFaultPreset, setDrawerOpen, state: sim };
+window.NA.simUI = { init, activate, executeRequest, setHop, stepHop, togglePlay, applyFaultPreset, setDrawerOpen, exportCurrentPcap, refreshTheme, state: sim };
 })();

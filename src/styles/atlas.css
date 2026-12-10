@@ -80,6 +80,8 @@ main{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(
 #canvas.dragging{cursor:grabbing}
 #world{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background:#fff;box-shadow:0 0 0 1px #cbd5e1,0 10px 32px #182f4c15;border-radius:6px;overflow:visible}
 #world svg{display:block;overflow:visible}
+body.dark #world,body.dark #minimap{background:#111c2d;box-shadow:0 0 0 1px var(--line),0 10px 32px #0006}
+body.dark #world svg,body.dark #minimap svg{filter:invert(.91) hue-rotate(180deg) saturate(1.15)}
 #world [data-node],#world [data-edge],#world [data-deploy],#world [data-step],#world [data-actor],#world [data-route],#world [data-field]{cursor:pointer;outline:none;transition:opacity .15s}
 #world [tabindex]:focus-visible{filter:drop-shadow(0 0 4px #1e56b5);outline:2px solid #1e56b5}
 #world .selected{filter:drop-shadow(0 0 3px #1b75ff);opacity:1!important}
