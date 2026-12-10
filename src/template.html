@@ -119,123 +119,128 @@
 
   <!-- Mode 2: Flagship Live Packet Simulator Workbench -->
   <section id="sim-view" class="sim-workbench" role="tabpanel" aria-labelledby="mode-sim" hidden>
-    <div class="sim-top">
-      <div class="sim-bar-row">
-        <label class="sim-inline-label">
-          <span>토폴로지</span>
-          <select id="sim-topo-select" aria-label="토폴로지 프리셋 선택"></select>
-        </label>
-        <label class="sim-inline-label">
-          <span>장애 시나리오</span>
-          <select id="sim-fault-select" aria-label="장애 시나리오 프리셋 선택"></select>
-        </label>
-        <label class="sim-inline-label">
-          <span>요청 예시</span>
-          <select id="sim-req-preset" aria-label="요청 예시 선택"></select>
-        </label>
-        <button id="sim-reset" type="button" title="모든 장비 규칙을 기본값으로 초기화">장비 초기화</button>
+    <div class="sim-main-col">
+      <div class="sim-top">
+        <div class="sim-bar-row">
+          <label class="sim-inline-label">
+            <span>토폴로지</span>
+            <select id="sim-topo-select" aria-label="토폴로지 프리셋 선택"></select>
+          </label>
+          <label class="sim-inline-label">
+            <span>장애 시나리오</span>
+            <select id="sim-fault-select" aria-label="장애 시나리오 프리셋 선택"></select>
+          </label>
+          <label class="sim-inline-label">
+            <span>요청 예시</span>
+            <select id="sim-req-preset" aria-label="요청 예시 선택"></select>
+          </label>
+          <button id="sim-reset" type="button" title="모든 장비 규칙을 기본값으로 초기화">장비 초기화</button>
+          <button id="sim-drawer-toggle" type="button" class="sim-drawer-toggle" aria-controls="sim-device-drawer" aria-expanded="true" title="우측 장비 패널 열기 또는 닫기">장비 패널 닫기</button>
+        </div>
+
+        <div class="sim-console">
+          <div class="sim-console-tabs" role="tablist" aria-label="요청 콘솔 유형">
+            <button id="sim-tab-browser" type="button" role="tab" aria-selected="true" class="active">브라우저 주소창</button>
+            <button id="sim-tab-rest" type="button" role="tab" aria-selected="false">REST API 클라이언트</button>
+          </div>
+
+          <div id="sim-browser-inputs" class="sim-input-row">
+            <label for="sim-browser-url" class="visually-hidden">브라우저 요청 URL</label>
+            <input id="sim-browser-url" type="url" value="https://shop.example.test/products" placeholder="https://shop.example.test/products">
+            <button id="sim-send-browser" type="button" class="primary-inline">요청 보내기 ▶</button>
+          </div>
+
+          <div id="sim-rest-inputs" class="sim-rest-panel" hidden>
+            <div class="sim-input-row">
+              <label for="sim-rest-method" class="visually-hidden">HTTP 메서드</label>
+              <select id="sim-rest-method" aria-label="HTTP 메서드">
+                <option value="GET">GET</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="DELETE">DELETE</option>
+              </select>
+              <label for="sim-rest-url" class="visually-hidden">REST API URL</label>
+              <input id="sim-rest-url" type="url" value="https://shop.example.test/api/products" placeholder="https://shop.example.test/api/products">
+              <button id="sim-send-rest" type="button" class="primary-inline">API 호출 ▶</button>
+            </div>
+            <div class="sim-rest-extra">
+              <label>
+                <span>요청 헤더 (줄바꿈 구분)</span>
+                <textarea id="sim-rest-headers" rows="2" spellcheck="false">Accept: application/json</textarea>
+              </label>
+              <label>
+                <span>JSON 바디 (POST/PUT)</span>
+                <textarea id="sim-rest-body" rows="2" spellcheck="false" placeholder='{"productId":"k8s-book","qty":2}'></textarea>
+              </label>
+            </div>
+          </div>
+
+          <div class="sim-toggles" role="group" aria-label="프로토콜 실행 옵션">
+            <label><input id="sim-opt-arp" type="checkbox"> ARP 캐시 사용</label>
+            <label><input id="sim-opt-dns" type="checkbox"> DNS 캐시 사용</label>
+            <label><input id="sim-opt-ka" type="checkbox"> Keep-Alive 재사용 (TCP·TLS 유지)</label>
+            <label><input id="sim-opt-https" type="checkbox" checked> HTTPS (TLS 1.3)</label>
+            <label><input id="sim-opt-live" type="checkbox"> 실제 URL 호출 (fetch)</label>
+            <span id="sim-status" role="status" aria-live="polite" class="sim-status-msg"></span>
+          </div>
+        </div>
+
+        <div class="sim-timeline-bar">
+          <div class="sim-play-controls" role="group" aria-label="패킷 홉 재생 컨트롤">
+            <button id="sim-hop-first" type="button" aria-label="첫 패킷 홉"><span aria-hidden="true">⏮</span></button>
+            <button id="sim-hop-prev" type="button" aria-label="이전 패킷 홉"><span aria-hidden="true">◀</span></button>
+            <button id="sim-hop-play" type="button">▶ 자동 재생</button>
+            <button id="sim-hop-next" type="button" aria-label="다음 패킷 홉"><span aria-hidden="true">▶</span></button>
+            <span id="sim-hop-counter" class="sim-hop-counter">0 / 0</span>
+          </div>
+          <div id="sim-phase-jumps" class="sim-phase-jumps" role="group" aria-label="단계별 빠른 이동"></div>
+          <div id="sim-timeline-strip" class="sim-timeline-strip" role="list" aria-label="전송 홉 타임라인"></div>
+        </div>
       </div>
 
-      <div class="sim-console">
-        <div class="sim-console-tabs" role="tablist" aria-label="요청 콘솔 유형">
-          <button id="sim-tab-browser" type="button" role="tab" aria-selected="true" class="active">브라우저 주소창</button>
-          <button id="sim-tab-rest" type="button" role="tab" aria-selected="false">REST API 클라이언트</button>
-        </div>
-
-        <div id="sim-browser-inputs" class="sim-input-row">
-          <label for="sim-browser-url" class="visually-hidden">브라우저 요청 URL</label>
-          <input id="sim-browser-url" type="url" value="https://shop.example.test/products" placeholder="https://shop.example.test/products">
-          <button id="sim-send-browser" type="button" class="primary-inline">요청 보내기 ▶</button>
-        </div>
-
-        <div id="sim-rest-inputs" class="sim-rest-panel" hidden>
-          <div class="sim-input-row">
-            <label for="sim-rest-method" class="visually-hidden">HTTP 메서드</label>
-            <select id="sim-rest-method" aria-label="HTTP 메서드">
-              <option value="GET">GET</option>
-              <option value="POST">POST</option>
-              <option value="PUT">PUT</option>
-              <option value="DELETE">DELETE</option>
-            </select>
-            <label for="sim-rest-url" class="visually-hidden">REST API URL</label>
-            <input id="sim-rest-url" type="url" value="https://shop.example.test/api/products" placeholder="https://shop.example.test/api/products">
-            <button id="sim-send-rest" type="button" class="primary-inline">API 호출 ▶</button>
-          </div>
-          <div class="sim-rest-extra">
-            <label>
-              <span>요청 헤더 (줄바꿈 구분)</span>
-              <textarea id="sim-rest-headers" rows="2" spellcheck="false">Accept: application/json</textarea>
-            </label>
-            <label>
-              <span>JSON 바디 (POST/PUT)</span>
-              <textarea id="sim-rest-body" rows="2" spellcheck="false" placeholder='{"productId":"k8s-book","qty":2}'></textarea>
-            </label>
-          </div>
-        </div>
-
-        <div class="sim-toggles" role="group" aria-label="프로토콜 실행 옵션">
-          <label><input id="sim-opt-arp" type="checkbox"> ARP 캐시 사용</label>
-          <label><input id="sim-opt-dns" type="checkbox"> DNS 캐시 사용</label>
-          <label><input id="sim-opt-ka" type="checkbox"> Keep-Alive 재사용</label>
-          <label><input id="sim-opt-https" type="checkbox" checked> HTTPS (TLS 1.3)</label>
-          <label><input id="sim-opt-live" type="checkbox"> 실제 URL 호출 (fetch)</label>
-          <span id="sim-status" role="status" aria-live="polite" class="sim-status-msg"></span>
+      <div class="sim-stage">
+        <div id="sim-canvas-wrap" class="sim-canvas-wrap" role="region" aria-label="계층별 네트워크 장비 토폴로지">
+          <div id="sim-topology-svg"></div>
+          <div id="sim-browser-card" class="sim-browser-card" hidden></div>
         </div>
       </div>
 
-      <div class="sim-timeline-bar">
-        <div class="sim-play-controls" role="group" aria-label="패킷 홉 재생 컨트롤">
-          <button id="sim-hop-first" type="button" aria-label="첫 패킷 홉"><span aria-hidden="true">⏮</span></button>
-          <button id="sim-hop-prev" type="button" aria-label="이전 패킷 홉"><span aria-hidden="true">◀</span></button>
-          <button id="sim-hop-play" type="button">▶ 자동 재생</button>
-          <button id="sim-hop-next" type="button" aria-label="다음 패킷 홉"><span aria-hidden="true">▶</span></button>
-          <span id="sim-hop-counter" class="sim-hop-counter">0 / 0</span>
+      <div id="sim-dock" class="sim-dock" role="region" aria-label="계층별 패킷 및 바이트 분석기">
+        <div class="sim-dock-tabs" role="tablist" aria-label="모바일 분석 탭">
+          <button id="sim-dock-tab-layers" type="button" role="tab" aria-selected="true" class="active">계층 필드 (Diff)</button>
+          <button id="sim-dock-tab-hex" type="button" role="tab" aria-selected="false">바이트 Hex 덤프</button>
+          <button id="sim-dock-tab-device" type="button" role="tab" aria-selected="false">장비 상태</button>
         </div>
-        <div id="sim-timeline-strip" class="sim-timeline-strip" role="list" aria-label="전송 홉 타임라인"></div>
+        <div class="sim-dock-panes">
+          <div id="sim-layers-pane" class="sim-pane active">
+            <div class="sim-pane-head">
+              <div id="sim-hop-badges" class="sim-badges"></div>
+              <label id="sim-decrypt-wrap" class="sim-decrypt-toggle" hidden>
+                <input id="sim-opt-decrypt" type="checkbox"> TLS 세션 키로 복호화 (SSLKEYLOG)
+              </label>
+            </div>
+            <div id="sim-hop-summary" class="sim-hop-summary"></div>
+            <div id="sim-layer-tree" class="sim-layer-tree"></div>
+          </div>
+          <div id="sim-hex-pane" class="sim-pane">
+            <div class="sim-pane-head">
+              <strong>Wireshark 바이트 덤프 (Hex / ASCII)</strong>
+              <span id="sim-hex-meta" class="sim-hex-meta"></span>
+            </div>
+            <div id="sim-hex-explain" class="sim-hex-explain"></div>
+            <div id="sim-hex-dump" class="sim-hex-dump" tabindex="0" role="region" aria-label="패킷 16진수 및 ASCII 덤프"></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div class="sim-stage">
-      <div id="sim-canvas-wrap" class="sim-canvas-wrap" role="region" aria-label="계층별 네트워크 장비 토폴로지">
-        <div id="sim-topology-svg"></div>
-        <div id="sim-browser-card" class="sim-browser-card" hidden></div>
+    <aside id="sim-device-drawer" class="sim-device-drawer" aria-label="선택 장비 내부 테이블 및 규칙 편집">
+      <div class="detail-head">
+        <span class="eyebrow">DEVICE / 장비 규칙·테이블</span>
+        <button id="sim-drawer-close" type="button" aria-label="장비 설정 닫기"><span aria-hidden="true">×</span></button>
       </div>
-      <aside id="sim-device-drawer" class="sim-device-drawer" aria-label="선택 장비 내부 테이블 및 규칙 편집" hidden>
-        <div class="detail-head">
-          <span class="eyebrow">DEVICE / 장비 규칙·테이블</span>
-          <button id="sim-drawer-close" type="button" aria-label="장비 설정 닫기"><span aria-hidden="true">×</span></button>
-        </div>
-        <div id="sim-device-body" class="sim-device-body"></div>
-      </aside>
-    </div>
-
-    <div id="sim-dock" class="sim-dock" role="region" aria-label="계층별 패킷 및 바이트 분석기">
-      <div class="sim-dock-tabs" role="tablist" aria-label="모바일 분석 탭">
-        <button id="sim-dock-tab-layers" type="button" role="tab" aria-selected="true" class="active">계층 필드 (Diff)</button>
-        <button id="sim-dock-tab-hex" type="button" role="tab" aria-selected="false">바이트 Hex 덤프</button>
-        <button id="sim-dock-tab-device" type="button" role="tab" aria-selected="false">장비 상태</button>
-      </div>
-      <div class="sim-dock-panes">
-        <div id="sim-layers-pane" class="sim-pane active">
-          <div class="sim-pane-head">
-            <div id="sim-hop-badges" class="sim-badges"></div>
-            <label id="sim-decrypt-wrap" class="sim-decrypt-toggle" hidden>
-              <input id="sim-opt-decrypt" type="checkbox"> TLS 세션 키로 복호화 (SSLKEYLOG)
-            </label>
-          </div>
-          <div id="sim-hop-summary" class="sim-hop-summary"></div>
-          <div id="sim-layer-tree" class="sim-layer-tree"></div>
-        </div>
-        <div id="sim-hex-pane" class="sim-pane">
-          <div class="sim-pane-head">
-            <strong>Wireshark 바이트 덤프 (Hex / ASCII)</strong>
-            <span id="sim-hex-meta" class="sim-hex-meta"></span>
-          </div>
-          <div id="sim-hex-explain" class="sim-hex-explain"></div>
-          <div id="sim-hex-dump" class="sim-hex-dump" tabindex="0" role="region" aria-label="패킷 16진수 및 ASCII 덤프"></div>
-        </div>
-      </div>
-    </div>
+      <div id="sim-device-body" class="sim-device-body"></div>
+    </aside>
   </section>
 
   <dialog id="modal" closedby="any" aria-labelledby="modal-title">

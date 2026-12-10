@@ -1,12 +1,26 @@
 /* Flagship Live Packet Simulator Workbench */
 .sim-workbench{
+  position:relative;
   height:calc(100dvh - var(--hdr-h));
   width:100%;
   max-width:100vw;
   display:grid;
-  grid-template-columns:minmax(0,1fr);
-  grid-template-rows:auto minmax(210px,1fr) minmax(240px,42%);
+  grid-template-columns:minmax(0,1fr) 360px;
+  grid-template-rows:minmax(0,1fr);
   background:var(--bg);
+  overflow:hidden;
+}
+.sim-workbench.drawer-closed{
+  grid-template-columns:minmax(0,1fr) 0px;
+}
+.sim-main-col{
+  grid-column:1;
+  grid-row:1;
+  min-width:0;
+  min-height:0;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(200px,1fr) minmax(240px,43%);
   overflow:hidden;
 }
 .sim-top{
@@ -25,6 +39,21 @@
   align-items:center;
   gap:8px;
 }
+.sim-drawer-toggle{
+  margin-left:auto;
+  font-size:12px;
+  font-weight:700;
+  padding:5px 10px;
+  min-block-size:30px;
+  border-color:var(--accent);
+  color:var(--accent);
+  background:var(--tint);
+}
+.sim-workbench.drawer-closed .sim-drawer-toggle{
+  background:var(--panel);
+  color:var(--ink);
+  border-color:var(--line);
+}
 .sim-inline-label{
   display:inline-flex;
   align-items:center;
@@ -41,7 +70,7 @@
   background:var(--bg);
   color:var(--ink);
   font-size:12px;
-  max-width:250px;
+  max-width:194px;
 }
 .sim-console{
   display:flex;
@@ -98,10 +127,22 @@
 .sim-status-msg{margin-left:auto;font-weight:700;color:var(--accent);font-size:11.5px}
 
 /* Timeline Strip */
-.sim-timeline-bar{display:flex;align-items:center;gap:8px;min-width:0}
+.sim-timeline-bar{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:nowrap}
 .sim-play-controls{display:inline-flex;align-items:center;gap:4px;flex-shrink:0}
 .sim-play-controls button{font-size:12px;padding:4px 8px;min-block-size:30px;min-inline-size:30px}
 .sim-hop-counter{font-size:11.5px;font-weight:700;color:var(--muted);min-width:46px;text-align:center}
+.sim-phase-jumps{display:inline-flex;align-items:center;gap:3px;flex-shrink:0;padding-right:6px;border-right:1px solid var(--line)}
+.phase-jump-btn{
+  font-size:10.5px;
+  font-weight:700;
+  padding:3px 7px;
+  min-block-size:26px;
+  border-radius:6px;
+  border:1px solid var(--line);
+  background:var(--bg);
+  color:var(--muted);
+}
+.phase-jump-btn.active{background:var(--tint);color:var(--accent);border-color:var(--accent)}
 .sim-timeline-strip{
   position:relative;
   display:flex;
@@ -204,18 +245,25 @@
 .mini-err{color:var(--danger);font-weight:600;margin:4px 0}
 .mini-meta{font-size:11px;color:var(--muted);margin-top:6px;display:flex;flex-direction:column;gap:2px}
 
-/* Slide-over Device Inspector Drawer */
+/* Full-height Collapsible Right Device Sidebar */
 .sim-device-drawer{
-  width:min(340px,88vw);
+  grid-column:2;
+  grid-row:1;
+  width:100%;
+  height:100%;
+  min-width:0;
+  min-height:0;
   background:var(--panel);
   border-left:1px solid var(--line);
   display:flex;
   flex-direction:column;
-  box-shadow:-6px 0 24px #0002;
+  overflow:hidden;
   z-index:4;
 }
-.sim-device-body{padding:12px 14px;overflow:auto;flex:1;overscroll-behavior:contain;font-size:12.5px}
-.sim-device-body h3{font-size:14px;margin:12px 0 6px;border-top:1px solid var(--line);padding-top:10px}
+.sim-device-drawer[hidden]{display:none}
+.sim-device-body{padding:12px 14px 20px;overflow:auto;flex:1;min-height:0;overscroll-behavior:contain;font-size:12.5px}
+.sim-device-body h3{font-size:13.5px;margin:13px 0 6px;border-top:1px solid var(--line);padding-top:10px}
+.dev-switcher{width:100%;padding:6px 8px;margin-bottom:10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font-weight:700;font-size:12.5px}
 .dev-ctrl{display:flex;flex-direction:column;gap:4px;margin:8px 0}
 .dev-ctrl label{display:flex;align-items:center;gap:7px;font-weight:600;cursor:pointer}
 .dev-ctrl input[type=text],.dev-ctrl input[type=number],.dev-ctrl select{
@@ -225,8 +273,9 @@
   background:var(--bg);
   color:var(--ink);
 }
-.dev-kv-table{width:100%;border-collapse:collapse;font-size:11.5px;margin:6px 0}
-.dev-kv-table th,.dev-kv-table td{border:1px solid var(--line);padding:5px 7px;text-align:left}
+.dev-kv-table{width:100%;border-collapse:collapse;font-size:11px;margin:6px 0}
+.dev-kv-table th,.dev-kv-table td{border:1px solid var(--line);padding:5px 6px;text-align:left}
+.dev-kv-table code{font-size:10.5px;white-space:nowrap}
 .dev-kv-table th{background:var(--bg);color:var(--muted)}
 
 /* Bottom Analysis Dock */
@@ -338,13 +387,26 @@ body.dark .hb[data-layer="L6"],body.dark .ha[data-layer="L6"]{background:#5b21b6
 body.dark .hb[data-layer="L7"],body.dark .ha[data-layer="L7"]{background:#065f4666}
 .hb.hl,.ha.hl{background:#1e56b5!important;color:#fff!important;font-weight:700}
 
+@media(max-width:1180px){
+  .sim-workbench{grid-template-columns:minmax(0,1fr) 312px}
+  .sim-browser-card{flex:0 0 228px}
+}
 @media(max-width:960px){
+  .sim-workbench,.sim-workbench.drawer-closed{grid-template-columns:minmax(0,1fr)}
+  .sim-device-drawer{
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    width:min(360px,92vw);
+    box-shadow:-8px 0 28px #0004;
+    z-index:8;
+  }
   .sim-rest-extra{grid-template-columns:1fr}
-  .sim-browser-card{flex:0 0 232px}
+  .sim-browser-card{flex:0 0 220px}
 }
 @media(max-width:720px){
-  .sim-workbench{
-    height:calc(100dvh - var(--hdr-h));
+  .sim-main-col{
     grid-template-columns:minmax(0,1fr);
     grid-template-rows:auto minmax(150px,34%) minmax(220px,1fr);
   }
@@ -354,12 +416,12 @@ body.dark .hb[data-layer="L7"],body.dark .ha[data-layer="L7"]{background:#065f46
   .sim-inline-label select{flex:1;min-width:0;max-width:none;font-size:11px}
   .sim-toggles{gap:7px;font-size:11px}
   .sim-status-msg{flex-basis:100%;margin-left:0}
+  .sim-phase-jumps{display:none}
   .sim-browser-card{flex:none;width:100%;max-height:110px;margin-top:4px}
   .sim-canvas-wrap{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:6px}
   #sim-topology-svg{height:auto;flex:1;min-height:110px}
   #sim-topology-svg svg{width:100%;height:auto;max-height:none}
   .sim-device-drawer{
-    position:absolute;
     inset:0;
     width:100%;
     border-left:0;

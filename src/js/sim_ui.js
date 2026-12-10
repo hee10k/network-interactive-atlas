@@ -10,11 +10,36 @@ const sim = {
   hopIndex: 0,
   selectedRangeId: null,
   selectedDeviceId: null,
+  drawerOpen: true,
   decryptTls: false,
   playTimer: null,
   mobileTab: 'layers', // 'layers' | 'hex' | 'device'
   initialized: false
 };
+
+function defaultDeviceId(topo) {
+  const preferred = topo?.devices?.find(d => d.id === 'fw' || d.id === 'nacl' || d.id === 'acc_sw');
+  return preferred ? preferred.id : (topo?.devices?.[0]?.id || null);
+}
+
+function setDrawerOpen(open, deviceId) {
+  sim.drawerOpen = Boolean(open);
+  if (deviceId) sim.selectedDeviceId = deviceId;
+  if (sim.drawerOpen && (!sim.selectedDeviceId || !sim.topology?.devices?.some(d => d.id === sim.selectedDeviceId))) {
+    sim.selectedDeviceId = defaultDeviceId(sim.topology);
+  }
+  const view = $('sim-view');
+  const drawer = $('sim-device-drawer');
+  const toggleBtn = $('sim-drawer-toggle');
+  if (view) view.classList.toggle('drawer-closed', !sim.drawerOpen);
+  if (drawer) drawer.hidden = !sim.drawerOpen;
+  if (toggleBtn) {
+    toggleBtn.textContent = sim.drawerOpen ? '장비 패널 닫기' : '장비 패널 열기';
+    toggleBtn.setAttribute('aria-expanded', String(sim.drawerOpen));
+  }
+  if (sim.drawerOpen) renderDeviceDrawer();
+  renderTopologySvg();
+}
 
 const TONE_FILL = {
   blue: ['#eef5ff', '#8fb3e8', '#1e56b5'],
@@ -170,6 +195,19 @@ function renderTimeline() {
   $('sim-hop-first').disabled = sim.hopIndex <= 0;
   $('sim-hop-prev').disabled = sim.hopIndex <= 0;
   $('sim-hop-next').disabled = sim.hopIndex >= hops.length - 1;
+
+  // Quick phase jump chips
+  const curPhase = hops[sim.hopIndex]?.phase || '';
+  const firstByPhase = [];
+  const seen = new Set();
+  for (let i = 0; i < hops.length; i++) {
+    const ph = hops[i].phase;
+    if (!seen.has(ph)) { seen.add(ph); firstByPhase.push([ph, i]); }
+  }
+  $('sim-phase-jumps').innerHTML = firstByPhase.map(([ph, idx]) =>
+    `<button type="button" class="phase-jump-btn${ph === curPhase ? ' active' : ''}" data-hop-idx="${idx}" title="${esc(ph)} 단계 첫 홉으로 이동">${esc(ph)}</button>`
+  ).join('');
+
   $('sim-timeline-strip').innerHTML = hops.map((h, i) =>
     `<button type="button" role="listitem" class="hop-pill${i === sim.hopIndex ? ' active' : ''}" data-hop-idx="${i}" data-phase="${esc(h.phase)}" data-status="${esc(h.status)}">` +
     `#${i + 1} ${esc(h.phase)} ${h.fromDevice}→${h.toDevice}</button>`
@@ -290,29 +328,43 @@ function renderLayerTree() {
 function renderDeviceDrawer() {
   const drawer = $('sim-device-drawer');
   const body = $('sim-device-body');
-  if (!sim.selectedDeviceId) { drawer.hidden = true; return; }
+  if (!sim.drawerOpen) { drawer.hidden = true; return; }
+  if (!sim.selectedDeviceId || !sim.topology?.devices?.some(d => d.id === sim.selectedDeviceId)) {
+    sim.selectedDeviceId = defaultDeviceId(sim.topology);
+  }
   const devs = window.NA.simEngine.buildDeviceState(sim.topology, getFault(sim.faultId), sim.manualOverrides);
   const dev = devs[sim.selectedDeviceId];
   if (!dev) { drawer.hidden = true; return; }
   drawer.hidden = false;
 
+  const rt = sim.trace?.runtimeTables || {};
   let controls = '';
+  let liveTable = '';
+
   if (dev.id === 'pc') {
     controls = `<div class="dev-ctrl"><label for="cfg-pc-ttl">초기 IPv4 TTL (1이면 첫 라우터에서 만료)</label><input id="cfg-pc-ttl" type="number" min="1" max="128" value="${dev.cfg.initialTtl}" data-dev-cfg="pc.initialTtl"></div>`;
   } else if (dev.id === 'sw') {
-    const rows = Object.entries(dev.cfg.macTable || {}).map(([m, p]) => `<tr><td><code>${esc(m)}</code></td><td>${esc(p)}</td></tr>`).join('');
-    controls = `<h3>MAC 주소 학습 테이블</h3><table class="dev-kv-table"><thead><tr><th>MAC 주소</th><th>연결 포트</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const macs = rt.macTable || dev.cfg.macTable || {};
+    const rows = Object.entries(macs).map(([m, p]) => `<tr><td><code>${esc(m)}</code></td><td>${esc(p)}</td></tr>`).join('');
+    liveTable = `<h3>실시간 MAC 주소 학습 테이블</h3><table class="dev-kv-table"><thead><tr><th>MAC 주소</th><th>연결 포트</th></tr></thead><tbody>${rows}</tbody></table>`;
   } else if (dev.id === 'nat') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.arpRespond ? 'checked' : ''} data-dev-cfg="nat.arpRespond"> 게이트웨이 ARP 요청 응답 허용</label></div>` +
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.arpRespond ? 'checked' : ''} data-dev-cfg="nat.arpRespond"> 게이트웨이 ARP 요청 응답 허용</label></div>`;
+    const natRows = (rt.natTable || []).map(x => `<tr><td>${esc(x.proto)}</td><td><code>${esc(x.lan)}</code></td><td><code>${esc(x.wan)}</code></td></tr>`).join('');
+    liveTable =
       `<h3>라우팅 테이블</h3><table class="dev-kv-table"><thead><tr><th>대상 CIDR</th><th>Next Hop</th><th>인터페이스</th></tr></thead><tbody>` +
-      (dev.cfg.routes || []).map(r => `<tr><td><code>${esc(r.cidr)}</code></td><td>${esc(r.nextHop)}</td><td>${esc(r.iface)}</td></tr>`).join('') + '</tbody></table>';
+      (dev.cfg.routes || []).map(r => `<tr><td><code>${esc(r.cidr)}</code></td><td>${esc(r.nextHop)}</td><td>${esc(r.iface)}</td></tr>`).join('') + '</tbody></table>' +
+      (natRows ? `<h3>실시간 NAPT 변환 테이블</h3><table class="dev-kv-table"><thead><tr><th>프로토콜</th><th>사설 LAN</th><th>공인 WAN</th></tr></thead><tbody>${natRows}</tbody></table>` : '');
   } else if (dev.id === 'dns') {
     const curIp = dev.cfg.records?.['shop.example.test'] || '';
     controls = `<div class="dev-ctrl"><label for="cfg-dns-a">shop.example.test A 레코드 (비우면 NXDOMAIN)</label><input id="cfg-dns-a" type="text" value="${esc(curIp)}" placeholder="203.0.113.10" data-dev-cfg="dns.recordShop"></div>`;
+    const recRows = Object.entries(dev.cfg.records || {}).map(([h, ip]) => `<tr><td><code>${esc(h)}</code></td><td><code>${esc(ip)}</code></td></tr>`).join('');
+    liveTable = `<h3>등록된 DNS A 레코드</h3><table class="dev-kv-table"><thead><tr><th>도메인</th><th>IPv4 주소</th></tr></thead><tbody>${recRows || '<tr><td colspan="2">등록된 A 레코드 없음 (NXDOMAIN)</td></tr>'}</tbody></table>`;
   } else if (dev.id === 'fw') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow443 ? 'checked' : ''} data-dev-cfg="fw.allow443"> 인바운드 TCP 443 (HTTPS) 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow80 ? 'checked' : ''} data-dev-cfg="fw.allow80"> 인바운드 TCP 80 (HTTP) 허용</label></div>` +
       `<div class="dev-ctrl"><label for="cfg-fw-act">차단 시 응답 방식</label><select id="cfg-fw-act" data-dev-cfg="fw.blockAction"><option value="DROP" ${dev.cfg.blockAction === 'DROP' ? 'selected' : ''}>DROP (무응답 타임아웃)</option><option value="REJECT" ${dev.cfg.blockAction === 'REJECT' ? 'selected' : ''}>REJECT (즉시 TCP RST 반환)</option></select></div>`;
+    const ctRows = (rt.conntrack || []).map(c => `<tr><td><code>${esc(c.src)}</code></td><td><code>${esc(c.dst)}</code></td><td>${esc(c.state)}</td></tr>`).join('');
+    if (ctRows) liveTable = `<h3>실시간 방화벽 conntrack 세션</h3><table class="dev-kv-table"><thead><tr><th>출발지</th><th>목적지</th><th>상태</th></tr></thead><tbody>${ctRows}</tbody></table>`;
   } else if (dev.id === 'proxy') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.tlsValid ? 'checked' : ''} data-dev-cfg="proxy.tlsValid"> TLS 인증서 유효 (끄면 만료 Alert 발생)</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.internalMtls ? 'checked' : ''} data-dev-cfg="proxy.internalMtls"> 내부 Proxy→API 구간도 mTLS 재암호화</label></div>` +
@@ -321,13 +373,17 @@ function renderDeviceDrawer() {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="${dev.id}.healthy"> 서버 정상 (LB 헬스체크 통과)</label></div>` +
       `<div class="dev-ctrl"><label for="cfg-api-cors">CORS Access-Control-Allow-Origin (비우면 차단)</label><input id="cfg-api-cors" type="text" value="${esc(dev.cfg.corsAllowOrigin || '')}" placeholder="*" data-dev-cfg="${dev.id}.corsAllowOrigin"></div>`;
   } else if (dev.id === 'db' || dev.id === 'rds') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="${dev.id}.healthy"> PostgreSQL/RDS 서비스 정상 (:5432)</label></div>`;
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="${dev.id}.healthy"> PostgreSQL/RDS 서비스 정상 (:5432, 끄면 HTTP 500)</label></div>`;
   } else if (dev.id === 'nacl') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowInbound443 ? 'checked' : ''} data-dev-cfg="nacl.allowInbound443"> NACL 인바운드 TCP 443 허용</label></div>` +
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowInbound443 ? 'checked' : ''} data-dev-cfg="nacl.allowInbound443"> NACL 인바운드 허용 (TCP 443/80)</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allowEphemeralOutbound ? 'checked' : ''} data-dev-cfg="nacl.allowEphemeralOutbound"> NACL 아웃바운드 임시포트(1024-65535) 허용 (Stateless 필수)</label></div>`;
+    const nRows = (rt.naclRules || []).map(r => `<tr><td>${esc(r.dir)}</td><td><code>${esc(r.proto)}</code></td><td><strong>${esc(r.action)}</strong></td></tr>`).join('');
+    if (nRows) liveTable = `<h3>Stateless NACL 평가 규칙표</h3><table class="dev-kv-table"><thead><tr><th>방향/규칙</th><th>포트</th><th>판정</th></tr></thead><tbody>${nRows}</tbody></table>`;
   } else if (dev.id === 'alb') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllow443 ? 'checked' : ''} data-dev-cfg="alb.sgAllow443"> ALB Security Group(Stateful) 인바운드 443 허용</label></div>` +
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllow443 ? 'checked' : ''} data-dev-cfg="alb.sgAllow443"> ALB Security Group(Stateful) 인바운드 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.tlsValid ? 'checked' : ''} data-dev-cfg="alb.tlsValid"> ACM TLS 인증서 유효</label></div>`;
+    const ctRows = (rt.conntrack || []).map(c => `<tr><td><code>${esc(c.src)}</code></td><td>${esc(c.state)}</td></tr>`).join('');
+    if (ctRows) liveTable = `<h3>ALB Stateful SG 세션</h3><table class="dev-kv-table"><thead><tr><th>클라이언트</th><th>상태</th></tr></thead><tbody>${ctRows}</tbody></table>`;
   } else if (dev.id === 'vpc_api') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.sgAllowAlb8080 ? 'checked' : ''} data-dev-cfg="vpc_api.sgAllowAlb8080"> Private SG: ALB 출처 TCP 8080 허용</label></div>` +
       `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="vpc_api.healthy"> Private API 타깃 헬스 정상</label></div>`;
@@ -336,21 +392,35 @@ function renderDeviceDrawer() {
   } else if (dev.id === 'core_l3') {
     controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.interVlanEnabled ? 'checked' : ''} data-dev-cfg="core_l3.interVlanEnabled"> L3 SVI Inter-VLAN 라우팅 (VLAN 10 ↔ 20) 활성화</label></div>`;
   } else if (dev.id === 'dmz_fw') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow443 ? 'checked' : ''} data-dev-cfg="dmz_fw.allow443"> DMZ 방화벽 VLAN 10→20 TCP 443 허용</label></div>`;
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.allow443 ? 'checked' : ''} data-dev-cfg="dmz_fw.allow443"> DMZ 방화벽 VLAN 10→20 허용</label></div>`;
   } else if (dev.id === 'dmz_srv') {
-    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="dmz_srv.healthy"> 사내 DMZ API 서버 정상 (:443)</label></div>`;
+    controls = `<div class="dev-ctrl"><label><input type="checkbox" ${dev.cfg.healthy ? 'checked' : ''} data-dev-cfg="dmz_srv.healthy"> 사내 DMZ API 서버 정상 (끄면 TCP RST)</label></div>`;
+  }
+  if ((dev.id === 'acc_sw' || dev.id === 'core_l3') && rt.vlanTable?.length) {
+    liveTable = `<h3>802.1Q VLAN 포트·SVI 구성표</h3><table class="dev-kv-table"><thead><tr><th>포트/구간</th><th>모드</th><th>허용 VLAN</th></tr></thead><tbody>` +
+      rt.vlanTable.map(v => `<tr><td>${esc(v.port)}</td><td>${esc(v.mode)}</td><td>${esc(v.vlans)}</td></tr>`).join('') + '</tbody></table>';
   }
 
+  const devOpts = sim.topology.devices.map(d => `<option value="${esc(d.id)}" ${d.id === dev.id ? 'selected' : ''}>[${esc(d.layer)}] ${esc(d.name)}${d.ip ? ' · ' + esc(d.ip) : ''}</option>`).join('');
+
   body.innerHTML =
+    `<label class="visually-hidden" for="sim-dev-switcher">점검할 장비 전환</label>` +
+    `<select id="sim-dev-switcher" class="dev-switcher" aria-label="점검할 장비 전환">${devOpts}</select>` +
     `<span class="pill">${esc(dev.layer)} · ${esc(dev.role)}</span>` +
     `<h2 style="margin:6px 0">${esc(dev.name)}</h2>` +
     `<p style="margin:4px 0 8px;color:var(--muted)">${esc(dev.desc)}</p>` +
     `<div class="info-box"><b>주소 정보</b>IP: <code>${esc(dev.ip || '없음 (L2 전용)')}</code>${dev.wanIp ? ` · WAN: <code>${esc(dev.wanIp)}</code>` : ''}<br>MAC: <code>${esc(dev.mac)}</code></div>` +
-    `<h3>실시간 규칙·상태 편집</h3>${controls}` +
+    (controls ? `<h3>실시간 규칙·상태 편집</h3>${controls}` : '') +
     `<button type="button" class="primary" id="sim-apply-rerun">변경 적용 후 요청 다시 보내기 ▶</button>` +
-    (dev.atlasView ? `<button type="button" style="width:100%" data-go="${esc(dev.atlasView)}">관련 개념 도식 보기 (${esc(dev.atlasView)}) ↗</button>` : '');
+    liveTable +
+    (dev.atlasView ? `<button type="button" style="width:100%;margin-top:10px" data-go="${esc(dev.atlasView)}">관련 개념 도식 보기 (${esc(dev.atlasView)}) ↗</button>` : '');
 
   $('sim-apply-rerun').onclick = () => executeRequest();
+  $('sim-dev-switcher').onchange = e => {
+    sim.selectedDeviceId = e.target.value;
+    renderDeviceDrawer();
+    renderTopologySvg();
+  };
 }
 
 function renderAllSim() {
@@ -359,7 +429,7 @@ function renderAllSim() {
   renderLayerTree();
   renderHexDump();
   renderBrowserCard();
-  if (sim.selectedDeviceId) renderDeviceDrawer();
+  if (sim.drawerOpen) renderDeviceDrawer();
 }
 
 function setHop(idx) {
@@ -392,13 +462,9 @@ function setMobileDockTab(tab) {
   $('sim-layers-pane').classList.toggle('active', tab === 'layers');
   $('sim-hex-pane').classList.toggle('active', tab === 'hex');
   if (tab === 'device') {
-    if (!sim.selectedDeviceId || !sim.topology.devices.some(d => d.id === sim.selectedDeviceId)) {
-      const preferred = sim.topology.devices.find(d => d.id === 'fw' || d.id === 'nacl' || d.id === 'acc_sw');
-      sim.selectedDeviceId = preferred ? preferred.id : sim.topology.devices[0]?.id || null;
-    }
-    renderDeviceDrawer();
+    setDrawerOpen(true, sim.selectedDeviceId || defaultDeviceId(sim.topology));
   } else if (innerWidth <= 720) {
-    $('sim-device-drawer').hidden = true;
+    setDrawerOpen(false);
   }
 }
 
@@ -446,8 +512,11 @@ function applyFaultPreset(faultId, autoRun = true, pushUrl = false) {
     sim.topology = getTopology(f.topology);
     state.simState.topologyId = sim.topology.id;
     $('sim-topo-select').value = sim.topology.id;
-    sim.selectedDeviceId = null;
-    $('sim-device-drawer').hidden = true;
+    sim.selectedDeviceId = defaultDeviceId(sim.topology);
+  }
+  const faultDev = Object.keys(f.overrides || {})[0];
+  if (faultDev && sim.topology.devices.some(d => d.id === faultDev)) {
+    sim.selectedDeviceId = faultDev;
   }
   // Reset any cross-origin Origin header injected by a prior fault preset
   $('sim-rest-headers').value = $('sim-rest-headers').value
@@ -522,8 +591,7 @@ function init() {
     sim.topology = getTopology(e.target.value);
     state.simState.topologyId = sim.topology.id;
     sim.manualOverrides = {};
-    sim.selectedDeviceId = null;
-    $('sim-device-drawer').hidden = true;
+    sim.selectedDeviceId = defaultDeviceId(sim.topology);
     const curFault = getFault(sim.faultId);
     if (curFault.topology && curFault.topology !== sim.topology.id) {
       sim.faultId = 'normal';
@@ -536,6 +604,7 @@ function init() {
   $('sim-fault-select').onchange = e => applyFaultPreset(e.target.value, true, true);
   $('sim-req-preset').onchange = e => applyRequestPreset(e.target.value);
   $('sim-reset').onclick = () => { sim.manualOverrides = {}; applyFaultPreset('normal', true, false); };
+  $('sim-drawer-toggle').onclick = () => setDrawerOpen(!sim.drawerOpen);
 
   $('sim-tab-browser').onclick = () => { setConsoleTab('browser'); syncUrl(false); };
   $('sim-tab-rest').onclick = () => { setConsoleTab('rest'); syncUrl(false); };
@@ -566,11 +635,7 @@ function init() {
     renderHexDump();
   };
 
-  $('sim-drawer-close').onclick = () => {
-    sim.selectedDeviceId = null;
-    $('sim-device-drawer').hidden = true;
-    renderTopologySvg();
-  };
+  $('sim-drawer-close').onclick = () => setDrawerOpen(false);
 
   $('sim-dock-tab-layers').onclick = () => setMobileDockTab('layers');
   $('sim-dock-tab-hex').onclick = () => setMobileDockTab('hex');
@@ -583,9 +648,7 @@ function init() {
 
     const dev = e.target.closest('[data-sim-device]');
     if (dev) {
-      sim.selectedDeviceId = dev.dataset.simDevice;
-      renderDeviceDrawer();
-      renderTopologySvg();
+      setDrawerOpen(true, dev.dataset.simDevice);
       return;
     }
 
@@ -601,16 +664,21 @@ function init() {
 
   $('sim-view').addEventListener('keydown', e => {
     const dev = e.target.closest('[data-sim-device]');
-    if (dev && e.key === 'Enter') { e.preventDefault(); sim.selectedDeviceId = dev.dataset.simDevice; renderDeviceDrawer(); renderTopologySvg(); }
+    if (dev && e.key === 'Enter') { e.preventDefault(); setDrawerOpen(true, dev.dataset.simDevice); }
     if (dev && e.key === ' ') e.preventDefault();
   });
   $('sim-view').addEventListener('keyup', e => {
     const dev = e.target.closest('[data-sim-device]');
-    if (dev && e.key === ' ') { e.preventDefault(); sim.selectedDeviceId = dev.dataset.simDevice; renderDeviceDrawer(); renderTopologySvg(); }
+    if (dev && e.key === ' ') { e.preventDefault(); setDrawerOpen(true, dev.dataset.simDevice); }
   });
 
   $('sim-device-body').addEventListener('change', e => handleDeviceConfigChange(e.target));
   $('sim-device-body').addEventListener('input', e => { if (e.target.type === 'text' || e.target.type === 'number') handleDeviceConfigChange(e.target); });
+
+  // Initial drawer state: open on desktop (>960px per Option A), closed on narrow screens
+  sim.drawerOpen = innerWidth > 960;
+  sim.selectedDeviceId = defaultDeviceId(sim.topology);
+  setDrawerOpen(sim.drawerOpen, sim.selectedDeviceId);
 }
 
 function activate(opts = {}) {
@@ -621,16 +689,15 @@ function activate(opts = {}) {
   $('sim-topo-select').value = sim.topology.id;
   setConsoleTab(state.simState.consoleTab || 'browser');
   const targetFault = state.simState.faultId || 'normal';
+  if (topoChanged) sim.selectedDeviceId = defaultDeviceId(sim.topology);
+  // Sync drawer open state with viewport (Option A: open on desktop, closed on mobile/tablet)
+  if (innerWidth <= 960 && sim.drawerOpen) setDrawerOpen(false);
   if (opts.autoRun || !sim.trace || sim.faultId !== targetFault || topoChanged) {
-    if (topoChanged) {
-      sim.selectedDeviceId = null;
-      $('sim-device-drawer').hidden = true;
-    }
     applyFaultPreset(targetFault, true, false);
   } else {
     renderAllSim();
   }
 }
 
-window.NA.simUI = { init, activate, executeRequest, setHop, applyFaultPreset, state: sim };
+window.NA.simUI = { init, activate, executeRequest, setHop, applyFaultPreset, setDrawerOpen, state: sim };
 })();

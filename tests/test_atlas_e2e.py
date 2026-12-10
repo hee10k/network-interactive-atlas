@@ -78,13 +78,50 @@ def main() -> None:
             }""")
             assert counts["views"] == 58 and counts["labs"] == 28 and counts["fields"] >= 40, counts
 
-            # 2. Switch to Live Packet Simulator & verify full 6-stage lifecycle + TLS decrypt + Hex bidirectional highlight
+            # 2. Switch to Live Packet Simulator & verify full-height right sidebar (Option A), dock width resize, and 6-stage lifecycle
             page.locator("#mode-sim").click()
-            page.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.trace && NA.simUI.state.trace.hops.length >= 20")
+            page.wait_for_function("NA.state.mode === 'sim' && NA.simUI.state.trace && NA.simUI.state.trace.hops.length >= 25")
+
+            # Verify Option A: right sidebar initially open, spans full vertical height of #sim-view, and #sim-dock width = viewport - sidebar
+            layout_open = page.evaluate("""() => {
+              const view = document.querySelector('#sim-view').getBoundingClientRect();
+              const drawer = document.querySelector('#sim-device-drawer').getBoundingClientRect();
+              const dock = document.querySelector('#sim-dock').getBoundingClientRect();
+              return { viewH: Math.round(view.height), drawerH: Math.round(drawer.height), drawerW: Math.round(drawer.width), dockW: Math.round(dock.width), winW: window.innerWidth };
+            }""")
+            assert abs(layout_open["viewH"] - layout_open["drawerH"]) <= 2, f"Drawer not full height: {layout_open}"
+            assert layout_open["drawerW"] >= 300 and abs(layout_open["dockW"] + layout_open["drawerW"] - layout_open["winW"]) <= 2, f"Dock width mismatch when open: {layout_open}"
+
+            # Toggle right sidebar closed -> #sim-dock expands to full viewport width; toggle back open
+            page.locator("#sim-drawer-toggle").click()
+            assert page.locator("#sim-device-drawer").is_hidden()
+            dock_closed_w = page.evaluate("Math.round(document.querySelector('#sim-dock').getBoundingClientRect().width)")
+            assert abs(dock_closed_w - 1440) <= 2, f"Dock did not expand to full width when drawer closed: {dock_closed_w}"
+            page.locator("#sim-drawer-toggle").click()
+            assert page.locator("#sim-device-drawer").is_visible()
+
             phases = page.evaluate("[...new Set(NA.simUI.state.trace.hops.map(h => h.phase))]")
-            for ph in ("ARP", "DNS", "TCP", "TLS", "HTTP", "DB"):
+            for ph in ("ARP", "DNS", "TCP", "TLS", "HTTP", "DB", "FIN"):
                 assert ph in phases, phases
             assert "HTTP 200" in page.locator("#sim-browser-card").inner_text()
+
+            # Verify DNS response explicitly traverses dns -> inet -> nat -> sw -> pc (no skipped L2 switch or router!)
+            dns_res_path = page.evaluate("NA.simUI.state.trace.hops.filter(h => h.phase === 'DNS' && h.direction === 'res').map(h => h.fromDevice + '->' + h.toDevice)")
+            assert dns_res_path == ["dns->inet", "inet->nat", "nat->sw", "sw->pc"], f"Wrong DNS return path: {dns_res_path}"
+
+            # Helper assertion: EVERY hop in current trace MUST use a real physical link in topology.links
+            def assert_valid_physical_links(label: str) -> None:
+                bad = page.evaluate("""() => {
+                  const topo = NA.simUI.state.topology;
+                  const edges = new Set();
+                  for (const l of topo.links) { edges.add(l.from + '->' + l.to); edges.add(l.to + '->' + l.from); }
+                  return (NA.simUI.state.trace?.hops || [])
+                    .filter(h => h.fromDevice !== h.toDevice && !edges.has(h.fromDevice + '->' + h.toDevice))
+                    .map(h => `#${h.hopIndex + 1} ${h.phase} ${h.fromDevice}->${h.toDevice}`);
+                }""")
+                assert not bad, f"{label}: skipped physical links found: {bad}"
+
+            assert_valid_physical_links("web-standard normal")
 
             # Find external encrypted HTTPS request hop (pc -> sw HTTP phase)
             enc_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.phase==='HTTP' && h.direction==='req' && h.fromDevice==='pc')")
@@ -126,35 +163,77 @@ def main() -> None:
                 page.wait_for_function("NA.simUI.state.trace && NA.simUI.state.trace.hops.length > 0")
                 assert page.evaluate("NA.simUI.state.topology.id") == expected_topo, f"{fid}: wrong topo"
                 assert needle in page.locator("#sim-browser-card").inner_text(), f"{fid}: missing {needle}"
+                assert_valid_physical_links(f"fault:{fid}")
 
-            # 3a. Live recovery on web-standard (fw-block-443 -> enable 443 -> HTTP 200)
+            # 3a. Live recovery on web-standard (fw-block-443 -> REJECT check -> enable 443 -> HTTP 200)
             page.locator("#sim-tab-browser").click()
             page.select_option("#sim-fault-select", "fw-block-443")
             assert "Connection timed out" in page.locator("#sim-browser-card").inner_text()
             page.locator("#sim-topology-svg [data-sim-device='fw']").click()
             assert page.locator("#sim-device-drawer").is_visible()
+            page.locator("#sim-device-body select[data-dev-cfg='fw.blockAction']").select_option("REJECT")
+            page.locator("#sim-apply-rerun").click()
+            assert "Connection refused" in page.locator("#sim-browser-card").inner_text()
+            assert_valid_physical_links("fw-reject-443")
             page.locator("#sim-device-body input[data-dev-cfg='fw.allow443']").check()
             page.locator("#sim-apply-rerun").click()
             page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
-            page.locator("#sim-drawer-close").click()
 
-            # 3b. Live recovery on cloud-vpc (vpc-nacl-ephemeral -> allow outbound ephemeral -> HTTP 200)
+            # Verify DB down returns HTTP 500 (not 200!) and Keep-Alive skips both TCP & TLS while enforcing FW
+            page.locator("#sim-topology-svg [data-sim-device='db']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='db.healthy']").uncheck()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 500")
+            assert_valid_physical_links("web-standard db-down")
+            page.locator("#sim-device-body input[data-dev-cfg='db.healthy']").check()
+            page.locator("#sim-opt-ka").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
+            ka_phases = page.evaluate("[...new Set(NA.simUI.state.trace.hops.map(h => h.phase))]")
+            assert "TCP" not in ka_phases and "TLS" not in ka_phases, f"Keep-Alive should skip TCP & TLS: {ka_phases}"
+            page.locator("#sim-opt-ka").uncheck()
+            page.locator("#sim-opt-https").uncheck()
+            page.locator("#sim-apply-rerun").click()
+            http80_port = page.evaluate("NA.simUI.state.trace.hops.find(h => h.phase === 'TCP').ranges.find(r => r.id === 'l4-dport').value")
+            assert http80_port == "80", f"Unchecking HTTPS should use TCP port 80, got {http80_port}"
+            page.locator("#sim-opt-https").check()
+
+            # 3b. Live recovery on cloud-vpc (vpc-nacl-ephemeral -> allow outbound ephemeral -> HTTP 200 + NACL TTL invariant)
             page.select_option("#sim-fault-select", "vpc-nacl-ephemeral")
             assert "NACL Outbound" in page.locator("#sim-browser-card").inner_text()
             page.locator("#sim-topology-svg [data-sim-device='nacl']").click()
             page.locator("#sim-device-body input[data-dev-cfg='nacl.allowEphemeralOutbound']").check()
             page.locator("#sim-apply-rerun").click()
             page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
-            page.locator("#sim-drawer-close").click()
+            assert_valid_physical_links("cloud-vpc normal")
+            nacl_ttls = page.evaluate("""() => {
+              const h1 = NA.simUI.state.trace.hops.find(h => h.fromDevice === 'igw' && h.toDevice === 'nacl');
+              const h2 = NA.simUI.state.trace.hops.find(h => h.fromDevice === 'nacl' && h.toDevice === 'alb');
+              return [h1.ranges.find(r => r.id === 'l3-ttl').value, h2.ranges.find(r => r.id === 'l3-ttl').value];
+            }""")
+            assert nacl_ttls == ["63", "63"], f"L4 NACL must not decrement IPv4 TTL: {nacl_ttls}"
 
-            # 3c. Live recovery on vlan-dmz + real 4-byte 802.1Q VLAN tag (81 00 00 0a / 81 00 00 14) in Hex Dump
+            # 3c. Live recovery on vlan-dmz + real 4-byte 802.1Q VLAN tag + full 4-hop return path + DMZ server down RST
             page.select_option("#sim-fault-select", "vlan-trunk-mismatch")
             assert "trunk-v10" in page.locator("#sim-browser-card").inner_text()
             page.locator("#sim-topology-svg [data-sim-device='acc_sw']").click()
             page.locator("#sim-device-body input[data-dev-cfg='acc_sw.trunkAllowVlan10']").check()
             page.locator("#sim-apply-rerun").click()
             page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
-            page.locator("#sim-drawer-close").click()
+            assert_valid_physical_links("vlan-dmz normal")
+            vlan_ret = page.evaluate("""() => NA.simUI.state.trace.hops
+              .filter(h => h.phase === 'HTTP' && h.direction === 'res')
+              .map(h => [h.fromDevice + '->' + h.toDevice, Boolean(h.ranges.find(r => r.id === 'l2-vlan'))])
+            """)
+            assert vlan_ret == [["dmz_srv->dmz_fw", False], ["dmz_fw->core_l3", True], ["core_l3->acc_sw", True], ["acc_sw->office_pc", False]], f"Wrong VLAN return path/tagging: {vlan_ret}"
+            page.locator("#sim-topology-svg [data-sim-device='dmz_srv']").click()
+            page.locator("#sim-device-body input[data-dev-cfg='dmz_srv.healthy']").uncheck()
+            page.locator("#sim-apply-rerun").click()
+            assert "Connection refused" in page.locator("#sim-browser-card").inner_text()
+            assert_valid_physical_links("vlan-dmz srv-down")
+            page.locator("#sim-device-body input[data-dev-cfg='dmz_srv.healthy']").check()
+            page.locator("#sim-apply-rerun").click()
+            page.wait_for_function("NA.simUI.state.trace.responseSummary.status === 200")
 
             # Inspect Trunk VLAN 10 hop and Inter-VLAN 20 hop bytes
             v10_idx = page.evaluate("NA.simUI.state.trace.hops.findIndex(h => h.fromDevice==='acc_sw' && h.toDevice==='core_l3')")
